@@ -77,6 +77,14 @@ test('campus API geocodes at <=1 request/second, caches, and handles upstream fa
   await geo.route('public sample home','PSU');assert.equal(fetcher.mock.callCount(),3);assert.ok(waits[1]>=1100);
   await assert.rejects(createGeography({contact:'test@example.test',fetcher:mock.fn(async()=>({ok:false}))}).route('house','campus'));
 });
+test('unmatched listing addresses fall back only to an explicitly labelled city-center estimate',async()=>{
+  let time=10000;
+  const fetcher=mock.fn(async url=>({ok:true,json:async()=>url.includes('unmatched')?[]:url.includes('/search?')?[{lat:'16',lon:'120',display_name:'Public city or campus'}]:{code:'Ok',routes:[{distance:1000,duration:60}]}}));
+  const geo=createGeography({fetcher,contact:'https://example.test',clock:()=>time,wait:async ms=>{time+=ms;}});
+  const result=await geo.route('unmatched public listing','Campus','Public city');
+  assert.match(result.origin.approximation,/not the boarding house location/);
+  assert.equal(result.kilometers,1);
+});
 test('native fetch endpoint smoke test checks JSON and closes the test server',async()=>{
   const server=createApp().listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   try {const response=await fetch(`http://127.0.0.1:${server.address().port}/api/listings`);assert.equal(response.status,200);assert.ok(Array.isArray(await response.json()));}

@@ -113,7 +113,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const listing=(await req.store.all('listings')).find(x=>x.id===req.params.id);
     if(!listing) fail(404,'Home not found.');
     const campus=parse(text(200),req.query.campus);
-    res.json(await geography.route(listing.address,campus));
+    res.json(await geography.route(listing.address+', Philippines',campus,listing.city.replace(/\s+City$/i,'')+', Pangasinan, Philippines'));
   });
   app.get('/api/me', (req, res) => res.json(req.user));
   app.get('/api/listings', async (req, res) => {

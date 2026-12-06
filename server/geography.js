@@ -1,6 +1,6 @@
 // Campus-distance lookup is deliberate, user-triggered, cached, and never autocomplete.
 const problem = message => Object.assign(new Error(message), { status: 503 });
-export function createGeography({ fetcher = fetch, clock = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), contact = process.env.GEOCODING_CONTACT, base = process.env.GEOCODING_URL || 'https://nominatim.openstreetmap.org' } = {}) {
+export function createGeography({ fetcher = fetch, clock = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), contact = process.env.GEOCODING_CONTACT || 'https://github.com/nsxr100/haya-cs10-elec3', base = process.env.GEOCODING_URL || 'https://nominatim.openstreetmap.org' } = {}) {
   const cache = new Map();
   let queue = Promise.resolve(), last = 0;
   async function geocode(query) {
@@ -22,10 +22,16 @@ export function createGeography({ fetcher = fetch, clock = () => Date.now(), wai
     });
     queue = job.catch(() => {}); return job;
   }
-  async function route(address, campus) {
-    const key = `route:${address}:${campus}`;
+  async function route(address, campus, fallbackAddress) {
+    const key = `route:${address}:${campus}:${fallbackAddress || ''}`;
     if (cache.has(key) && clock() - cache.get(key).time < 86400000) return cache.get(key).value;
-    const origin = await geocode(address), destination = await geocode(campus);
+    let origin;
+    try {origin = await geocode(address);}
+    catch(error) {
+      if(!fallbackAddress) throw error;
+      origin = {...await geocode(fallbackAddress),approximation:'Town/city center only — the public listing address could not be located. This is not the boarding house location.'};
+    }
+    const destination = await geocode(campus);
     try {
       const response = await fetcher(`https://router.project-osrm.org/route/v1/driving/${origin.lon},${origin.lat};${destination.lon},${destination.lat}?overview=false`, { signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error('Routing unavailable');
