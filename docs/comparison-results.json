@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-12-06T13:20:01.363Z",
+  "baseline_provenance": "Created now for comparison; not historic project evidence.",
+  "results": [
+    {
+      "case": "normal payment",
+      "baseline": "PASS",
+      "engineered": "PASS"
+    },
+    {
+      "case": "decimal currency rounds correctly",
+      "baseline": "FAIL",
+      "engineered": "PASS"
+    },
+    {
+      "case": "unrelated payment is excluded",
+      "baseline": "FAIL",
+      "engineered": "PASS"
+    },
+    {
+      "case": "balance cannot become negative",
+      "baseline": "FAIL",
+      "engineered": "PASS"
+    }
+  ]
+}

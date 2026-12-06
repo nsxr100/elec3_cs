@@ -1,0 +1,11 @@
+{
+  profiles: 40,
+  listings: 26,
+  leases: 22,
+  charges: 44,
+  payments: 23,
+  inquiries: 21,
+  favorites: 20,
+  checkouts: 21
+}
+20 students + 20 landlords. student01@example.test / landlord01@example.test. Password: StudyOnly!2026

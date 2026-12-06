@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Saved native tests</title><style>body{background:#13202c;color:#ddf3e6;font:16px/1.6 monospace;margin:40px}pre{white-space:pre-wrap}h1{font:28px system-ui}</style><h1>Haya · node:test</h1><p>Actual saved local test output, rendered for documentation.</p><pre>
+&gt; haya-boarding-house-finder@1.0.0 test
+&gt; node --test --test-concurrency=1 tests/*.test.js
+
+▶ CS-10 API and authorization
+  ✔ lists and filters public homes; blocks unauthenticated private data (75.0906ms)
+  ✔ student cannot edit listings or write rent records (19.3594ms)
+  ✔ landlord can add, update, delete an unlinked home, with validation (20.0238ms)
+  ✔ favorites belong to each user and toggle safely (16.9364ms)
+  ✔ inquiries persist and receive landlord replies; full homes reject new inquiries (17.287ms)
+  ✔ rent visibility is restricted to the student’s own tenancy (10.5252ms)
+  ✔ validates tenancy dates, accounts, overlap, charge months and duplicate charges (25.5781ms)
+  ✔ records partial payments, rejects duplicate references, overpayments and future dates (19.7027ms)
+  ✔ simultaneous local payments cannot overpay a charge (11.0162ms)
+  ✔ malformed JSON produces a JSON error and sessions log out (11.9145ms)
+✔ CS-10 API and authorization (229.0096ms)
+✔ money and overdue boundary calculations (0.1269ms)
+✔ local records survive a new store instance (9.9895ms)
+✔ local study accounts store hashes, enforce uniqueness and authenticate safely (161.6917ms)
+✔ checkout pays only server balance, reuses pending sessions and rejects foreign charges (35.4621ms)
+✔ failed, cancelled and expired attempts create no payment; invalid outcomes fail (49.483ms)
+✔ provider verification rejects tokens, wrong amounts, currencies and missing payment ids (0.5316ms)
+✔ Xendit fetch is mocked, uses server payload, handles errors and requires test checkout URLs (0.887ms)
+✔ campus API geocodes at &lt;=1 request/second, caches, and handles upstream failure (1.2788ms)
+✔ unmatched listing addresses fall back only to an explicitly labelled city-center estimate (0.5263ms)
+✔ native fetch endpoint smoke test checks JSON and closes the test server (26.2287ms)
+✔ Supabase SQL installs and enforces role isolation and payment writes in PostgreSQL (1191.4425ms)
+ℹ tests 21
+ℹ suites 1
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2366.8379
+</pre></html>
