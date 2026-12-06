@@ -1,0 +1,16 @@
+-- OPTIONAL: after a real landlord signs up in Haya, replace the email below.
+-- Fictional sample listings only. No auth users, leases, or payments are fabricated.
+do $$
+declare landlord uuid;
+begin
+  select id into landlord from public.profiles where email=lower('REPLACE_WITH_LANDLORD_EMAIL') and role='landlord';
+  if landlord is null then raise exception 'Create a landlord account and replace the email in this script first.'; end if;
+  insert into public.listings(id,owner_id,title,city,address,price,room_type,capacity,available,bathrooms,distance,amenities,image,description,rules) values
+  ('a0000000-0000-4000-8000-000000000001',landlord,'The Willow House','Dagupan City','Tapuac, Dagupan City, Pangasinan',3500,'Private room',6,2,1,0.6,ARRAY['Wi-Fi','Study area','Kitchen','CCTV'],'/images/room-1.jpg','A little quiet, a lot of comfort. A bright private room with a dedicated study corner and friendly shared spaces, just a short walk from campus.','No smoking indoors. Quiet hours from 10 PM to 6 AM. Visitors by arrangement.'),
+  ('a0000000-0000-4000-8000-000000000002',landlord,'Casa Verde Residences','Dagupan City','Perez Boulevard, Dagupan City, Pangasinan',2800,'Shared room',8,4,2,0.8,ARRAY['Wi-Fi','Laundry','Kitchen'],'/images/room-2.jpg','Make room for new friendships. Spacious shared rooms, plenty of daylight, and a convenient location near public transport and everyday essentials.','No smoking indoors. Quiet hours from 10 PM to 6 AM. Visitors by arrangement.'),
+  ('a0000000-0000-4000-8000-000000000003',landlord,'Northside Studios','Calasiao','Poblacion, Calasiao, Pangasinan',5200,'Studio',3,1,1,2.1,ARRAY['Wi-Fi','Air conditioning','Private bath','Parking'],'/images/room-3.jpg','Your own space to settle in. Thoughtfully furnished studios with a private bathroom, reliable internet, and room to focus.','No smoking indoors. Quiet hours from 10 PM to 6 AM. Visitors by arrangement.'),
+  ('a0000000-0000-4000-8000-000000000004',landlord,'The Study Nook','Dagupan City','Lucao, Dagupan City, Pangasinan',3200,'Private room',5,2,1,1.2,ARRAY['Wi-Fi','Study area','CCTV'],'/images/room-4.jpg','A peaceful base for busy semesters. Enjoy comfortable furnishings, a quiet study environment, and easy access to cafés and campus.','No smoking indoors. Quiet hours from 10 PM to 6 AM. Visitors by arrangement.'),
+  ('a0000000-0000-4000-8000-000000000005',landlord,'Amihan Student Living','Lingayen','Poblacion, Lingayen, Pangasinan',2400,'Bedspace',12,5,2,0.5,ARRAY['Wi-Fi','Kitchen','Laundry','CCTV'],'/images/room-5.jpg','An affordable place with a welcoming community. Shared facilities are kept tidy, with everyday conveniences close by.','No smoking indoors. Quiet hours from 10 PM to 6 AM. Visitors by arrangement.'),
+  ('a0000000-0000-4000-8000-000000000006',landlord,'Sunday Corner','Dagupan City','Burgos Street, Dagupan City, Pangasinan',4500,'Studio',4,0,1,1.5,ARRAY['Wi-Fi','Air conditioning','Private bath'],'/images/room-6.jpg','An inviting corner for an independent routine. Comfortable studio living, good natural light, and a central neighborhood.','No smoking indoors. Quiet hours from 10 PM to 6 AM. Visitors by arrangement.')
+  on conflict(id) do nothing;
+end; $$;

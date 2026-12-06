@@ -1,0 +1,12 @@
+import 'dotenv/config';
+import path from 'node:path';
+import { createApp } from './app.js';
+import pg from 'pg';
+const mode = process.env.DATA_MODE || 'demo';
+const host = process.env.HOST || '127.0.0.1';
+if (mode === 'demo' && !['127.0.0.1', 'localhost', '::1'].includes(host)) throw new Error('Demo mode is local-only. Use Supabase mode for a shared deployment.');
+const ssl = process.env.PGSSLROOTCERT ? {ca:await (await import('node:fs/promises')).readFile(process.env.PGSSLROOTCERT,'utf8')} : undefined;
+const pool = process.env.DATABASE_URL ? new pg.Pool({connectionString:process.env.DATABASE_URL,ssl}) : null;
+const app = createApp({ mode, file: path.resolve('data/demo.json'), config: { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_PUBLISHABLE_KEY, pool, auditFile:path.resolve('data/requests.log') } });
+const server = app.listen(Number(process.env.PORT || 3001), host, () => console.log(`Haya | ${mode} mode | http://${host}:${server.address().port}`));
+server.on('error', error => { console.error(error.message); process.exitCode = 1; });
