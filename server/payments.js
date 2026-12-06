@@ -132,9 +132,11 @@ export function createXendit({key = process.env.XENDIT_TEST_KEY, fetcher = fetch
 export function registerPayments(app, {mode, local, auth, pool, providerFactory = createXendit}) {
   const ledger = mode === 'demo' ? new LocalPaymentLedger(local) : pool ? new PostgresPaymentLedger(pool) : null;
   const requireLedger = () => {if (!ledger) fail(503,'Online payment configuration is incomplete. Set DATABASE_URL and test credentials on the backend.'); return ledger;};
+  const validId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || '');
+  app.use('/api/checkouts/:id',(req,res,next)=>{if(!validId(req.params.id))return next(Object.assign(new Error('Use a valid checkout ID.'),{status:400}));next();});
   app.post('/api/checkouts',auth,async(req,res)=> {
     if(req.user.role !== 'student') fail(403,'Use a student account to pay rent.');
-    if(!/^[0-9a-f-]{36}$/i.test(req.body.charge_id || '')) fail(400,'Choose a valid charge.');
+    if(!validId(req.body.charge_id)) fail(400,'Choose a valid charge.');
     // Validate provider configuration before reserving a charge.
     const provider = mode === 'demo' ? null : providerFactory();
     const row = await requireLedger().reserve(req.user,req.body.charge_id);
@@ -158,7 +160,7 @@ export function registerPayments(app, {mode, local, auth, pool, providerFactory 
     if(mode === 'demo') fail(404,'Provider webhooks are disabled in local simulation.');
     if(!verifyWebhook(req.get('x-callback-token'),process.env.XENDIT_WEBHOOK_TOKEN)) fail(401,'Webhook authentication failed.');
     const id = req.body.data?.reference_id;
-    if(!/^[0-9a-f-]{36}$/i.test(id || '')) fail(400,'Invalid checkout reference.');
+    if(!validId(id)) fail(400,'Invalid checkout reference.');
     if(!['payment_session.completed','payment_session.expired'].includes(req.body.event)) return res.json({received:true,ignored:true});
     const row = await requireLedger().get(id);
     if(req.body.data?.payment_session_id !== row.provider_id) fail(409,'Unknown provider session.');

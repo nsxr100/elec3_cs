@@ -16,6 +16,8 @@ test('checkout pays only server balance, reuses pending sessions and rejects for
   assert.equal(checkout.amount,charge.balance);
   assert.equal((await student.post('/api/checkouts').send({charge_id:charge.id})).body.id,checkout.id);
   await landlord.post('/api/checkouts').send({charge_id:charge.id}).expect(403);
+  await student.get('/api/checkouts/not-an-id').expect(400);
+  await student.post('/api/checkouts').send({charge_id:'-'.repeat(36)}).expect(400);
   await landlord.post('/api/payments').send({charge_id:charge.id,amount:1,paid_on:'2026-10-01',method:'Cash',reference:'MANUAL'}).expect(409);
   const other=store.data.charges.find(c=>store.data.leases.find(l=>l.id===c.lease_id).student_id!==DEMO_STUDENT);
   await student.post('/api/checkouts').send({charge_id:other.id}).expect(404);
