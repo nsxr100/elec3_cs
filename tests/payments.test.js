@@ -7,6 +7,19 @@ import {LocalPaymentLedger,verifyWebhook,validateConfirmation,createXendit} from
 import {createGeography} from '../server/geography.js';
 import {DEMO_STUDENT} from '../server/seed.js';
 
+test('local study accounts store hashes, enforce uniqueness and authenticate safely',async()=>{
+  const store=new LocalStore(),app=createApp({store}),agent=request.agent(app);
+  const data={name:'Study User',email:'study@example.test',password:'study-password',role:'student'};
+  const response=await agent.post('/api/auth/register').send(data).expect(201);
+  assert.equal(response.body.password_hash,undefined);
+  assert.notEqual((await store.all('profiles')).find(p=>p.email===data.email).password_hash,data.password);
+  await agent.post('/api/auth/register').send(data).expect(409);
+  await agent.post('/api/auth/logout').send({});
+  await agent.post('/api/auth/login').send({email:data.email,password:'wrong'}).expect(401);
+  await agent.post('/api/auth/login').send({email:data.email,password:data.password}).expect(200);
+  assert.equal((await agent.get('/api/me')).body.password_hash,undefined);
+});
+
 test('checkout pays only server balance, reuses pending sessions and rejects foreign charges',async()=>{
   const store=new LocalStore(),app=createApp({store}),student=request.agent(app),landlord=request.agent(app);
   await student.post('/api/auth/demo').send({role:'student'});
