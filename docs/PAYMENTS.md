@@ -30,3 +30,5 @@ Sources checked during implementation:
 - [Webhook authentication](https://docs.xendit.co/v1/docs/handling-webhooks)
 
 This implementation uses Payment Sessions rather than the legacy Invoice API.
+
+Seeded expired checkout rows are fictional sample records, not evidence of a provider session. Only provider-confirmed references from your own sandbox count as provider evidence.
