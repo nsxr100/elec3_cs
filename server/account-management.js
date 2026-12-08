@@ -2,7 +2,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {rateLimit} from 'express-rate-limit';
 import {appendFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
-import {hashPassword,verifyPassword,publicProfile} from './accounts.js';
+import {hashPassword,publicProfile} from './accounts.js';
 import {normalizePhone} from './contact.js';
 
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
@@ -45,7 +45,6 @@ export function registerAccountManagement(app,{mode,local,auth,mailSender=create
   if(mode!=='demo')return;
   app.post('/api/account/password',auth,sameOrigin,async(req,res)=>{
     const next=password(req.body?.password);const user=(await local.all('profiles')).find(p=>p.id===req.user.id);
-    if(typeof req.body?.current_password!=='string'||!await verifyPassword(req.body.current_password,user.password_hash))fail(400,'Current password is incorrect.');
     const nextHash=await hashPassword(next);
     const version=await local.transaction(data=>{
       const u=data.profiles.find(p=>p.id===user.id);if(u.password_hash!==user.password_hash)fail(409,'Your password changed. Sign in again.');u.password_hash=nextHash;u.auth_version=(u.auth_version||0)+1;

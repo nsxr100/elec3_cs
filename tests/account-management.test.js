@@ -39,11 +39,12 @@ test('profile phone is validated and landlord contact follows profile changes wi
   await landlord.put('/api/account/profile').send({name:'Updated Owner'}).expect(200);
   assert.equal((await landlord.get('/api/me')).body.phone,'+639181112222');
 });
-test('password change verifies old password, invalidates another session and permits new login',async()=>{
+test('authenticated password change needs no current password, invalidates another session and permits new login',async()=>{
   const {app,agent}=await fixture(),other=request.agent(app);
   await other.post('/api/auth/login').send({email:'account@example.test',password:pass}).expect(200);
-  await agent.post('/api/account/password').send({current_password:'wrong',password:next}).expect(400);
-  await agent.post('/api/account/password').send({current_password:pass,password:next}).expect(200);
+  await request(app).post('/api/account/password').send({password:next}).expect(401);
+  await agent.post('/api/account/password').send({password:'short'}).expect(400);
+  await agent.post('/api/account/password').send({password:next}).expect(200);
   assert.equal((await other.get('/api/me')).body,null);assert.equal((await agent.get('/api/me')).body.email,'account@example.test');
   await request(app).post('/api/auth/login').send({email:'account@example.test',password:pass}).expect(401);
   await request(app).post('/api/auth/login').send({email:'account@example.test',password:next}).expect(200);
