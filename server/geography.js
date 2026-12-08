@@ -9,7 +9,7 @@ export function listingLocation(address, city) {
 export function createGeography({ fetcher = fetch, clock = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), contact = process.env.GEOCODING_CONTACT || 'https://github.com/nsxr100/haya-cs10-elec3', base = process.env.GEOCODING_URL || 'https://nominatim.openstreetmap.org' } = {}) {
   const cache = new Map();
   let queue = Promise.resolve(), last = 0;
-  async function geocode(query) {
+  async function search(query) {
     const key = query.trim().toLowerCase();
     if (cache.has(key) && clock() - cache.get(key).time < 86400000) return cache.get(key).value;
     const job = queue.then(async () => {
@@ -28,6 +28,18 @@ export function createGeography({ fetcher = fetch, clock = () => Date.now(), wai
       } catch (error) { if (error.status) throw error; throw problem('The map search service could not be reached. Try again later.'); }
     });
     queue = job.catch(() => {}); return job;
+  }
+  async function geocode(query) {
+    try { return await search(query); }
+    catch (error) {
+      // Retry only an unmatched place, keeping street and campus names intact.
+      // "City" is removed only at the end of a comma-separated location part.
+      const normalized = query.replace(/\s+city\s*(?=,|$)/gi, '').trim();
+      if (error.status !== 422 || normalized === query.trim()) throw error;
+      const value = await search(normalized);
+      cache.set(query.trim().toLowerCase(), { time: clock(), value });
+      return value;
+    }
   }
   async function route(address, campus, fallbackAddress) {
     const key = `route:${address}:${campus}:${fallbackAddress || ''}`;

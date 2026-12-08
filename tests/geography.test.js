@@ -15,3 +15,26 @@ test('map failures distinguish missing locations from service failures',async()=
   await assert.rejects(unavailable.route('Home','Campus','City'),error=>error.status===503&&error.message.includes('429'));
   assert.equal(calls,1,'service outages must not trigger a misleading city fallback');
 });
+
+test('unmatched City suffix retries both listing and campus, caches results and respects spacing',async()=>{
+  const queries=[],waits=[];let now=10000;
+  const geo=createGeography({clock:()=>now,wait:async ms=>{waits.push(ms);now+=ms;},fetcher:async url=>{
+    if(!url.includes('/search?'))return {ok:true,json:async()=>({code:'Ok',routes:[{distance:1000,duration:180}]})};
+    const query=new URL(url).searchParams.get('q');queries.push(query);
+    return {ok:true,json:async()=>query.includes(' City')?[]:[{lat:16,lon:120,display_name:query}]};
+  }});
+  const address='A. B. Fernandez Avenue, Dagupan City, Philippines',campus='University of Pangasinan, Dagupan City';
+  const result=await geo.route(address,campus);
+  assert.equal(result.kilometers,1);
+  assert.deepEqual(queries,[address,'A. B. Fernandez Avenue, Dagupan, Philippines',campus,'University of Pangasinan, Dagupan']);
+  assert.ok(waits.slice(1).every(ms=>ms>=1100));
+  await geo.geocode(address);await geo.route(address,campus);
+  assert.equal(queries.length,4);
+});
+
+test('City names are preserved when matched and outages never trigger a variant search',async()=>{
+  let calls=0;
+  const geo=createGeography({wait:async()=>{},fetcher:async()=>{calls++;return {ok:false,status:403};}});
+  await assert.rejects(geo.geocode('Dagupan City'),error=>error.status===503);
+  assert.equal(calls,1);
+});
