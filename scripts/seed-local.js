@@ -1,4 +1,5 @@
 import {decorateSampleListing} from '../server/listing-catalog.js';
+import {sampleLandlordNames} from '../server/sample-landlord-names.js';
 import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -16,7 +17,7 @@ export async function seedPresentation(store) {
   const profiles=[];
   for(const role of ['student','landlord']) for(let i=0;i<20;i++) {
     const special=role==='student'?[DEMO_STUDENT,OTHER_STUDENT]:[DEMO_LANDLORD];
-    profiles.push({id:special[i] || stableId(`profile/${role}/${i}`),name:`Sample ${role} ${i+1}`,email:`${role}${String(i+1).padStart(2,'0')}@example.test`,role,password_hash:await hashPassword(PASSWORD)});
+    profiles.push({id:special[i] || stableId(`profile/${role}/${i}`),name:role==='landlord'?sampleLandlordNames[i]:`Sample ${role} ${i+1}`,email:`${role}${String(i+1).padStart(2,'0')}@example.test`,role,password_hash:await hashPassword(PASSWORD)});
   }
   return store.transaction(data=>{
     for(const p of profiles) {

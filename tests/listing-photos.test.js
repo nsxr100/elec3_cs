@@ -40,5 +40,5 @@ test('draft distance lookup requires a landlord and routes the entered address w
   await landlord.post('/api/listing-distance').send({...data,campus:''}).expect(400);
   const result=await landlord.post('/api/listing-distance').send(data).expect(200);
   assert.equal(result.body.kilometers,2.4);
-  assert.deepEqual(calls,[[data.address+', '+data.city+', Pangasinan, Philippines',data.campus]]);
+  assert.deepEqual(calls,[[data.address+', '+data.city+', Philippines',data.campus]]);
 });

@@ -1,5 +1,11 @@
 // Campus-distance lookup is deliberate, user-triggered, cached, and never autocomplete.
-const problem = message => Object.assign(new Error(message), { status: 503 });
+const problem = (message, status = 503) => Object.assign(new Error(message), { status });
+export function listingLocation(address, city) {
+  const parts = [address.trim()];
+  if (!address.toLowerCase().includes(city.trim().toLowerCase())) parts.push(city.trim());
+  if (!/\bphilippines\b/i.test(parts.join(', '))) parts.push('Philippines');
+  return parts.join(', ');
+}
 export function createGeography({ fetcher = fetch, clock = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), contact = process.env.GEOCODING_CONTACT || 'https://github.com/nsxr100/haya-cs10-elec3', base = process.env.GEOCODING_URL || 'https://nominatim.openstreetmap.org' } = {}) {
   const cache = new Map();
   let queue = Promise.resolve(), last = 0;
@@ -13,12 +19,13 @@ export function createGeography({ fetcher = fetch, clock = () => Date.now(), wai
       last = clock();
       try {
         const response = await fetcher(`${base}/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(8000), headers: {'User-Agent': `Haya-CS10/1.0 (${contact})`} });
-        if (!response.ok) throw new Error('Geocoding unavailable');
+        if (!response.ok) throw problem(`The map search service is unavailable (HTTP ${response.status}). Try again later.`);
         const [place] = await response.json();
-        if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) throw new Error('Place not found');
+        if (!place) throw problem(`No map match found for "${query}". Check the street, city, or campus name.`, 422);
+        if (!Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) throw problem('The map search service returned invalid coordinates. Try again later.');
         const value = { lat: Number(place.lat), lon: Number(place.lon), label: place.display_name };
         cache.set(key, { time: clock(), value }); return value;
-      } catch { throw problem('Location lookup is unavailable or no match was found. Listings are still available; try a clearer address later.'); }
+      } catch (error) { if (error.status) throw error; throw problem('The map search service could not be reached. Try again later.'); }
     });
     queue = job.catch(() => {}); return job;
   }
@@ -28,7 +35,7 @@ export function createGeography({ fetcher = fetch, clock = () => Date.now(), wai
     let origin;
     try {origin = await geocode(address);}
     catch(error) {
-      if(!fallbackAddress) throw error;
+      if(!fallbackAddress || error.status !== 422) throw error;
       origin = {...await geocode(fallbackAddress),approximation:'Town/city center only — the public listing address could not be located. This is not the boarding house location.'};
     }
     const destination = await geocode(campus);

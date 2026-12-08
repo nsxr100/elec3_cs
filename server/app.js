@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import { DEMO_STUDENT, DEMO_LANDLORD, today, money } from './seed.js';
 import { LocalStore, SupabaseStore, supabaseClient } from './store.js';
 import { hashPassword, verifyPassword, publicProfile } from './accounts.js';
-import { createGeography } from './geography.js';
+import { createGeography, listingLocation } from './geography.js';
 import { registerPayments, pending } from './payments.js';
 
 const uuid = z.uuid();
@@ -117,7 +117,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   const landlord = (req, res, next) => { if(!req.user)return auth(req,res,next); if(req.user.role!=='landlord')return next(Object.assign(new Error('Landlord access is required.'),{status:403})); next(); };
   const ownListing = async (req, id) => { const item = (await req.store.all('listings')).find(x => x.id === id); if (!item) fail(404, 'This home was not found.'); if (item.owner_id !== req.user.id) fail(403, 'You do not own this listing.'); return item; };
   registerListingPhotos(app,{mode,config,landlord,directory:config.photoDirectory||path.resolve('data/listing-photos')});
-  app.post('/api/listing-distance',landlord,async(req,res)=>{const data=parse(z.object({address:text(200),city:text(80),campus:text(200)}),req.body);res.json(await geography.route(data.address+', '+data.city+', Pangasinan, Philippines',data.campus));});
+  app.post('/api/listing-distance',landlord,async(req,res)=>{const data=parse(z.object({address:text(200),city:text(80),campus:text(200)}),req.body);res.json(await geography.route(listingLocation(data.address,data.city),data.campus));});
   const parseListing = req => {const data=parse(listingSchema,req.body);if(photoPath.test(data.image)&&!data.image.startsWith('/uploads/listings/'+req.user.id+'/'))fail(403,'Choose a photo uploaded by your account.');return data;};
   registerAccountManagement(app,{mode,local,auth,mailSender});
   registerPayments(app, {mode,paymentMode,local,auth,pool:config.pool,providerFactory:paymentProvider});
@@ -125,7 +125,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const listing=(await req.store.all('listings')).find(x=>x.id===req.params.id);
     if(!listing) fail(404,'Home not found.');
     const campus=parse(text(200),req.query.campus);
-    res.json(await geography.route(listing.address+', Philippines',campus,listing.city.replace(/\s+City$/i,'')+', Pangasinan, Philippines'));
+    res.json(await geography.route(listingLocation(listing.address,listing.city),campus,listingLocation('',listing.city)));
   });
   app.get('/api/me', (req, res) => res.json(req.user));
   app.get('/api/listings', async (req, res) => {
