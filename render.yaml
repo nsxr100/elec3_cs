@@ -25,8 +25,10 @@ services:
         sync: false
       - key: APP_ORIGIN
         sync: false
-      - key: XENDIT_SECRET_KEY
+      - key: XENDIT_TEST_KEY
         sync: false
       - key: XENDIT_WEBHOOK_TOKEN
         sync: false
 
+      - key: PGSSLROOTCERT
+        value: certs/supabase-ca.crt

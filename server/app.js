@@ -1,3 +1,4 @@
+import {registerListingPhotos,photoPath} from './listing-photos.js';
 import {registerAccountManagement} from './account-management.js';
 import {upgradeLocalCatalog,listingImages} from './listing-catalog.js';
 import express from 'express';
@@ -16,7 +17,7 @@ import { registerPayments, pending } from './payments.js';
 
 const uuid = z.uuid();
 const text = max => z.string().trim().min(1).max(max);
-const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), image: z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
+const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value, 'Use a valid date.');
 const leaseSchema = z.object({ listing_id: uuid, tenant_name: text(100), tenant_email: z.email(), room: text(80), monthly_rent: z.number().min(100).max(100000), due_day: z.number().int().min(1).max(28), start_date: dateSchema, end_date: dateSchema }).refine(v => v.end_date >= v.start_date, { message: 'End date must not precede start date.' });
 export function chargeSummary(charge, payments, asOf = today()) {
@@ -47,7 +48,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   }
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
   // OSM requires a browser Referer; send only the origin to cross-origin services.
-  app.use(helmet({ referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org'], connectSrc: ["'self'", ...(config.url ? [config.url, new URL(config.url).origin.replace(/^http/, 'ws')] : [])] } } }));
+  app.use(helmet({ referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org', ...(config.url ? [new URL(config.url).origin] : [])], connectSrc: ["'self'", ...(config.url ? [config.url, new URL(config.url).origin.replace(/^http/, 'ws')] : [])] } } }));
   app.use(express.json({ limit: '32kb', verify:(req,res,bytes)=>{if(req.path==='/api/webhooks/hitpay')req.rawBody=Buffer.from(bytes);} }));
   app.use('/api', rateLimit({ windowMs: 60000, limit: 240, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests. Please wait a moment.' } }));
   if (mode === 'demo') app.use(session({ secret: randomBytes(32).toString('hex'), resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'strict', maxAge: 8 * 3600000 } }));
@@ -113,8 +114,11 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     } catch (e) { next(e); }
   });
   const auth = (req, res, next) => { if (!req.user) return next(Object.assign(new Error('Please sign in to continue.'), { status: 401 })); next(); };
-  const landlord = (req, res, next) => auth(req, res, () => { if (req.user.role !== 'landlord') return next(Object.assign(new Error('Landlord access is required.'), { status: 403 })); next(); });
+  const landlord = (req, res, next) => { if(!req.user)return auth(req,res,next); if(req.user.role!=='landlord')return next(Object.assign(new Error('Landlord access is required.'),{status:403})); next(); };
   const ownListing = async (req, id) => { const item = (await req.store.all('listings')).find(x => x.id === id); if (!item) fail(404, 'This home was not found.'); if (item.owner_id !== req.user.id) fail(403, 'You do not own this listing.'); return item; };
+  registerListingPhotos(app,{mode,config,landlord,directory:config.photoDirectory||path.resolve('data/listing-photos')});
+  app.post('/api/listing-distance',landlord,async(req,res)=>{const data=parse(z.object({address:text(200),city:text(80),campus:text(200)}),req.body);res.json(await geography.route(data.address+', '+data.city+', Pangasinan, Philippines',data.campus));});
+  const parseListing = req => {const data=parse(listingSchema,req.body);if(photoPath.test(data.image)&&!data.image.startsWith('/uploads/listings/'+req.user.id+'/'))fail(403,'Choose a photo uploaded by your account.');return data;};
   registerAccountManagement(app,{mode,local,auth,mailSender});
   registerPayments(app, {mode,paymentMode,local,auth,pool:config.pool,providerFactory:paymentProvider});
   app.get('/api/listings/:id/campus-route', async (req,res)=> {
@@ -126,6 +130,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   app.get('/api/me', (req, res) => res.json(req.user));
   app.get('/api/listings', async (req, res) => {
     let items = await req.store.all('listings');
+    if(mode==='demo'){const profiles=await req.store.all('profiles');items=items.map(item=>{const owner=profiles.find(p=>p.id===item.owner_id);return {...item,landlord_name:owner?.name||'',landlord_phone:owner?.phone||''};});}
     const { q = '', city, type, max, amenity, available, sort } = req.query;
     if (typeof q !== 'string' || q.length > 200) fail(400, 'Invalid search.');
     items = items.filter(x => `${x.title} ${x.city} ${x.address}`.toLowerCase().includes(q.toLowerCase()));
@@ -139,8 +144,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     else items.sort((a, b) => b.available - a.available);
     res.json(items);
   });
-  app.post('/api/listings', landlord, async (req, res) => res.status(201).json(await req.store.insert('listings', { ...parse(listingSchema, req.body), owner_id: req.user.id, created_at: new Date().toISOString() })));
-  app.put('/api/listings/:id', landlord, async (req, res) => { await ownListing(req, req.params.id); res.json(await req.store.update('listings', req.params.id, parse(listingSchema, req.body))); });
+  app.post('/api/listings', landlord, async (req, res) => res.status(201).json(await req.store.insert('listings', { ...parseListing(req), owner_id: req.user.id, created_at: new Date().toISOString() })));
+  app.put('/api/listings/:id', landlord, async (req, res) => { await ownListing(req, req.params.id); res.json(await req.store.update('listings', req.params.id, parseListing(req))); });
   app.delete('/api/listings/:id', landlord, async (req, res) => {
     await ownListing(req, req.params.id);
     if ((await req.store.all('leases')).some(l => l.listing_id === req.params.id) || (await req.store.all('inquiries')).some(l => l.listing_id === req.params.id)) fail(409, 'This listing has tenant or inquiry records. Edit it or set availability to zero instead.');

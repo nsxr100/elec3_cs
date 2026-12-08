@@ -17,6 +17,28 @@ test('profile edits require authentication and reject role or ownership changes'
   await agent.put('/api/account/profile').set('Origin','https://untrusted.example').send({name:'Changed Person'}).expect(403);
   const r=await agent.put('/api/account/profile').send({name:'Changed Person'}).expect(200);assert.equal(r.body.name,'Changed Person');assert.equal(r.body.role,'student');assert.equal(r.body.password_hash,undefined);
 });
+
+test('profile phone is validated and landlord contact follows profile changes without exposing student phones',async()=>{
+  const {app,agent,store}=await fixture();
+  await agent.put('/api/account/profile').send({name:'Tenant',phone:'not a number'}).expect(400);
+  await agent.put('/api/account/profile').send({name:'Tenant',phone:123456789}).expect(400);
+  const tenant=await agent.put('/api/account/profile').send({name:'Tenant',phone:'+63 (917) 123-4567'}).expect(200);
+  assert.equal(tenant.body.phone,'+639171234567');
+  const landlord=request.agent(app);
+  await landlord.post('/api/auth/register').send({name:'Contact Owner',email:'owner-contact@example.test',password:pass,role:'landlord'}).expect(201);
+  await landlord.put('/api/account/profile').send({name:'Contact Owner',phone:'0917 555 1234'}).expect(200);
+  const {id,owner_id,created_at,...sample}=store.data.listings[0];
+  const listing=await landlord.post('/api/listings').send({...sample,title:'Contact test',landlord_name:'Impersonated',landlord_phone:'1111111'}).expect(201);
+  let homes=(await request(app).get('/api/listings')).body;
+  let home=homes.find(h=>h.id===listing.body.id);
+  assert.equal(home.landlord_name,'Contact Owner');assert.equal(home.landlord_phone,'09175551234');
+  assert.ok(homes.every(h=>h.landlord_phone!==tenant.body.phone));
+  await landlord.put('/api/account/profile').send({name:'Updated Owner',phone:'+63 918 111 2222'}).expect(200);
+  home=(await request(app).get('/api/listings')).body.find(h=>h.id===listing.body.id);
+  assert.equal(home.landlord_name,'Updated Owner');assert.equal(home.landlord_phone,'+639181112222');
+  await landlord.put('/api/account/profile').send({name:'Updated Owner'}).expect(200);
+  assert.equal((await landlord.get('/api/me')).body.phone,'+639181112222');
+});
 test('password change verifies old password, invalidates another session and permits new login',async()=>{
   const {app,agent}=await fixture(),other=request.agent(app);
   await other.post('/api/auth/login').send({email:'account@example.test',password:pass}).expect(200);

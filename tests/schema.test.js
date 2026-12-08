@@ -22,6 +22,10 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     await db.exec(fs.readFileSync('supabase/migrations/006-realtime.sql','utf8'));
     await db.exec(fs.readFileSync('supabase/migrations/006-realtime.sql','utf8'));
     assert.equal((await db.query("select count(*)::int as n from pg_publication_tables where pubname='supabase_realtime'")).rows[0].n,7);
+    await db.exec(fs.readFileSync('supabase/migrations/007-import-test-history.sql','utf8'));
+    await db.exec(`create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;grant usage on schema storage to authenticated;grant select,insert,delete on storage.objects to authenticated;create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name,'/'))[1:array_length(string_to_array(name,'/'),1)-1] $$;`);
+    await db.exec(fs.readFileSync('supabase/migrations/008-listing-photos-campus.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/009-landlord-contact.sql','utf8'));
     const owner = '22222222-2222-4222-8222-222222222222', student = '11111111-1111-4111-8111-111111111111', stranger = '33333333-3333-4333-8333-333333333333';
     await db.exec(`insert into auth.users values ('${owner}','owner@test.local','{"name":"Owner","role":"landlord"}'),('${student}','student@test.local','{"name":"Student","role":"student"}'),('${stranger}','other@test.local','{"name":"Other","role":"student"}');`);
     const home = 'a0000000-0000-4000-8000-000000000001', lease = 'b0000000-0000-4000-8000-000000000001', charge = 'c0000000-0000-4000-8000-000000000001';
@@ -39,6 +43,17 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     await expect(db.query(`select record_payment('${charge}',1000,'2026-10-01','Cash','BAD')`)).rejects.toThrow();
     await db.exec(`reset role; select set_config('request.jwt.claim.sub','${owner}',false); set role authenticated;`);
     expect((await db.query('select * from profiles')).rows).toHaveLength(1);
+    await db.query('update profiles set name=$1,phone=$2 where id=$3',['Updated Owner','+639171234567',owner]);
+    let contact=(await db.query('select landlord_name,landlord_phone from listings where id=$1',[home])).rows[0];
+    assert.equal(contact.landlord_name,'Updated Owner');assert.equal(contact.landlord_phone,'+639171234567');
+    await db.query('update listings set landlord_name=$1,landlord_phone=$2 where id=$3',['Fake','1111111',home]);
+    contact=(await db.query('select landlord_name,landlord_phone from listings where id=$1',[home])).rows[0];
+    assert.equal(contact.landlord_name,'Updated Owner');assert.equal(contact.landlord_phone,'+639171234567');
+    await assert.rejects(db.query('update profiles set phone=$1 where id=$2',['invalid',owner]));
+    await db.query('insert into storage.objects(bucket_id,name) values($1,$2)',['listing-photos',owner+'/photo.jpg']);
+    await assert.rejects(db.query('insert into storage.objects(bucket_id,name) values($1,$2)',['listing-photos',student+'/photo.jpg']));
+    await assert.rejects(db.query('update listings set image=$1 where id=$2',['/uploads/listings/'+student+'/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg',home]));
+    await db.query('update listings set image=$1 where id=$2',['/uploads/listings/'+owner+'/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg',home]);
     expect((await db.query("select * from find_student_by_email('student@test.local')")).rows[0].id).toBe(student);
     expect((await db.query("select * from find_student_by_email('unknown@test.local')")).rows).toHaveLength(0);
     await db.query(`select record_payment('${charge}',1000,'2026-10-01','Cash','RECEIPT-A')`);
@@ -53,6 +68,7 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     const ledger=new PostgresPaymentLedger(pool);
     const checkout=await ledger.reserve({id:student},charge);
     assert.equal(Number(checkout.amount),2000);
+    await assert.rejects(db.query("update checkouts set provider='simulated' where id=$1",[checkout.id]));
     const reused=await ledger.reserve({id:student},charge);assert.equal(reused.id,checkout.id);
     await assert.rejects(ledger.get(checkout.id,{id:stranger}));
     await ledger.update(checkout.id,{provider_id:'ps-native-test',checkout_url:'https://securecheckout.sandbox.hit-pay.com/payment-request/test/checkout',status:'ACTIVE'});

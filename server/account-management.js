@@ -3,6 +3,7 @@ import {rateLimit} from 'express-rate-limit';
 import {appendFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {hashPassword,verifyPassword,publicProfile} from './accounts.js';
+import {normalizePhone} from './contact.js';
 
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -29,16 +30,17 @@ export function registerAccountManagement(app,{mode,local,auth,mailSender=create
   };
   app.put('/api/account/profile',auth,sameOrigin,async(req,res)=>{
     const name=typeof req.body?.name==='string'?req.body.name.trim():'';if(name.length<2||name.length>100)fail(400,'Name must have 2–100 characters.');
-    if(Object.keys(req.body).some(key=>key!=='name'))fail(400,'Only your display name may be changed here.');
+    if(Object.keys(req.body).some(key=>!['name','phone'].includes(key)))fail(400,'Only your name and phone number may be changed here.');
+    const changes={name};if(req.body.phone!==undefined)changes.phone=normalizePhone(req.body.phone);
     if(mode==='demo'){
       const profile=await local.transaction(data=>{
-        const user=data.profiles.find(p=>p.id===req.user.id);user.name=name;
+        const user=data.profiles.find(p=>p.id===req.user.id);Object.assign(user,changes);
         for(const lease of data.leases)if(lease.student_id===user.id)lease.tenant_name=name;
         for(const inquiry of data.inquiries)if(inquiry.student_id===user.id)inquiry.student_name=name;
         return publicProfile(user);
       });return res.json(profile);
     }
-    return res.json(await req.store.update('profiles',req.user.id,{name}));
+    return res.json(await req.store.update('profiles',req.user.id,changes));
   });
   if(mode!=='demo')return;
   app.post('/api/account/password',auth,sameOrigin,async(req,res)=>{

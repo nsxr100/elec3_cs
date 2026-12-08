@@ -13,7 +13,7 @@ export function LocalAccounts({success,forgot}) {
 }
 
 export function CampusRoute({home}) {
-  const [campus,setCampus]=useState('Pangasinan State University, Lingayen'), [route,setRoute]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [campus,setCampus]=useState(home.campus||'Pangasinan State University, Lingayen'), [route,setRoute]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const container=useRef(null);
   useEffect(()=>{
     if(!route || !container.current)return;
