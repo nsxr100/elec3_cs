@@ -7,7 +7,8 @@ You can use the complete local demo before doing any of these steps.
    seven tables, the signup trigger, RLS policies, the limited student lookup and the
    transactional payment function. Use a fresh project; this is an initial schema, not an
    idempotent migration for a pre-existing database.
-   Then apply `supabase/migrations/002-online-payments.sql` for checkout records and locking.
+   Then apply `supabase/migrations/002-online-payments.sql` for checkout records and locking,
+   followed by `supabase/migrations/003-hitpay-sandbox.sql` for the HitPay provider.
 3. In the project connection/API settings, find its project URL and **publishable** key
    (or legacy **anon** key). The app rejects service-role/secret keys.
 4. From this app's folder, copy the example config:
@@ -77,7 +78,15 @@ For the full presentation dataset, use `npm run seed:cloud` on a dedicated test 
 That standalone administrative script requires SUPABASE_SEED_SECRET, DATABASE_URL and
 SEED_CONFIRM=DEDICATED_TEST_PROJECT. The web application's normal database adapter never
 uses the admin seed key. See README for counts and docs/PAYMENTS.md for the server-only
-PostgreSQL connection used to confirm Xendit test payments.
+PostgreSQL connection used to confirm HitPay sandbox payments.
 
 Keep `.env` out of Git. The publishable key is designed for clients and is sent by the
 configuration endpoint; database security comes from Auth, grants, policies and validation.
+
+## Realtime updates
+
+After migrations 002 through 005, run `supabase/migrations/006-realtime.sql` in SQL Editor. It adds listings, profiles, favorites, inquiries, leases, charges and payments to the supabase_realtime publication without changing RLS. No manual table toggles are needed after this migration.
+
+In Supabase mode, changes invalidate the view and reload authorized API data. Subscriptions are recreated on sign-in/out, reconnects reconcile missed changes, and visible tabs also reconcile every minute and on focus. Private DELETE events are not subscribed to because they cannot be filtered through RLS; favorite removals from another tab reconcile on focus or within a minute. Local demo mode has no Supabase live updates.
+
+Verify with landlord and student accounts in separate browsers: send an inquiry, reply, edit listing availability and record a payment. The other authorized view should update without reloading; unrelated users must not see private records. A live-project test is still required after applying migration 006.

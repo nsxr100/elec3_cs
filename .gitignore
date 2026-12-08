@@ -6,3 +6,5 @@ dist/
 data/*.json
 coverage/
 *.log
+
+data/password-reset-outbox.jsonl

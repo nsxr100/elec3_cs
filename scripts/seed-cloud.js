@@ -22,7 +22,7 @@ try {
     for(const profile of store.data.profiles) await db.query('insert into profiles(id,name,email,role) values($1,$2,$3,$4) on conflict(id) do nothing',[remap.get(profile.id),profile.name,profile.email,profile.role]);
     for(const table of ['listings','leases','charges','payments','inquiries','favorites','checkouts']) for(const source of store.data[table]){
       const row={...source};for(const key of ['owner_id','landlord_id','student_id','user_id'])if(row[key])row[key]=remap.get(row[key]) || row[key];
-      if(table==='checkouts'){row.provider='xendit-test';delete row.provider_id;}
+      if(table==='checkouts'){row.provider='hitpay-sandbox';delete row.provider_id;}
       const columns=Object.keys(row);await db.query(`insert into ${table}(${columns.join(',')}) values(${columns.map((_,i)=>'$'+(i+1)).join(',')}) on conflict(id) do nothing`,Object.values(row));
     }
     await db.query('commit');console.log('Seeded dedicated test project. 20 users per role; 20+ rows per main table. Existing account passwords were not changed.');

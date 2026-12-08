@@ -22,3 +22,7 @@
 
 /* Supplemental documentation and workflow controls */
 .campus-route{margin:24px 0;padding:20px;border:1px solid #dbe2dc;border-radius:16px}.campus-route small{display:block;margin-top:12px}.modal-body .button-group{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.modal-body code{overflow-wrap:anywhere}.leaflet-container{z-index:0}.leaflet-control-attribution a{font-size:12px}footer a{color:inherit}details.panel{margin:20px 0;padding:16px}summary{cursor:pointer}details.panel form{display:grid;gap:12px;padding-top:16px}
+
+.account-panel form{display:grid;gap:16px}.account-panel .btn{width:100%}
+
+.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}.account-card{padding:28px}.account-card form,.modal-body.account-panel{display:grid;gap:18px}.account-card h2{margin-bottom:12px}.account-card .form-hint{margin-bottom:20px}.account-success{background:#edf5ed;padding:18px;border-radius:12px;margin-top:20px}@media(max-width:740px){.account-grid{grid-template-columns:1fr}.account-card{padding:20px}}

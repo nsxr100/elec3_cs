@@ -14,7 +14,7 @@ Register a local study user, log in, create/edit a record, reject invalid input,
 
 ## External integration and payments
 
-Run campus lookup if configured; demonstrate success/failure/cancel/expiry in LOCAL SIMULATION. Do not claim a Xendit receipt.
+Run campus lookup if configured; demonstrate success/failure/cancel/expiry in LOCAL SIMULATION. Do not claim a HitPay receipt.
 
 ## Tests and local setup
 

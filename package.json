@@ -12,7 +12,8 @@
     "prestart": "npm install --include=dev && npm run build",
     "seed": "node scripts/seed-local.js",
     "seed:cloud": "node scripts/seed-cloud.js",
-    "compare:test": "node scripts/compare.js"
+    "compare:test": "node scripts/compare.js",
+    "start:render": "node server/index.js"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

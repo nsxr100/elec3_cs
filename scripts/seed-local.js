@@ -1,3 +1,4 @@
+import {decorateSampleListing} from '../server/listing-catalog.js';
 import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -20,14 +21,14 @@ export async function seedPresentation(store) {
   return store.transaction(data=>{
     for(const p of profiles) {
       const existing=data.profiles.find(x=>x.id===p.id);
-      if(existing) Object.assign(existing,{email:p.email,password_hash:p.password_hash}); else data.profiles.push(p);
+      if(existing) Object.assign(existing,{email:p.email,...(!existing.password_hash?{password_hash:p.password_hash}:{})}); else data.profiles.push(p);
     }
     const add=(table,row)=>{if(!data[table].some(x=>x.id===row.id))data[table].push(row);};
     const template=data.listings[0];
     const students=profiles.filter(p=>p.role==='student'),landlords=profiles.filter(p=>p.role==='landlord');
     for(let i=0;i<20;i++) {
       const listing={...template,id:stableId('listing/'+i),owner_id:landlords[i].id,title:`Study residence ${i+1}`,price:3000+i*50,address:`Sample Road ${i+1}, Lingayen, Pangasinan`,available:3,created_at:new Date().toISOString()};
-      add('listings',listing);
+      add('listings',decorateSampleListing(listing));
       const lease={id:stableId('lease/'+i),listing_id:listing.id,landlord_id:landlords[i].id,student_id:students[i].id,tenant_name:students[i].name,tenant_email:students[i].email,room:'Room 01',monthly_rent:listing.price,due_day:5,start_date:'2026-01-01',end_date:'2027-12-31'};
       add('leases',lease);
       for(const month of ['2026-10','2026-11'])add('charges',{id:stableId(`charge/${i}/${month}`),lease_id:lease.id,month,amount:listing.price,due_date:month+'-05'});

@@ -1,3 +1,4 @@
+import {decorateSampleListing} from './listing-catalog.js';
 import { randomUUID } from 'node:crypto';
 
 export const DEMO_STUDENT = '11111111-1111-4111-8111-111111111111';
@@ -31,5 +32,5 @@ export function seed() {
   const charges = leases.flatMap(lease => [previous, current].map(month => ({ id: randomUUID(), lease_id: lease.id, month, amount: lease.monthly_rent, due_date: `${month}-${String(lease.due_day).padStart(2, '0')}` })));
   const payments = charges.filter(c => c.month === previous).map(c => ({ id: randomUUID(), charge_id: c.id, amount: c.amount, paid_on: `${previous}-05`, method: 'Bank transfer', reference: `DEMO-${c.id.slice(0, 5)}`, created_at: new Date().toISOString() }));
   const inquiries = [{ id: randomUUID(), listing_id: listings[2].id, student_id: DEMO_STUDENT, student_name: 'Alex Reyes', message: 'Hi! Is it possible to schedule a viewing this weekend? I’m looking for a place for next semester.', reply: '', status: 'New', created_at: new Date().toISOString() }];
-  return { profiles, listings, leases, charges, payments, inquiries, favorites: [] };
+  return { profiles, listings:listings.map(decorateSampleListing), leases, charges, payments, inquiries, favorites: [] };
 }

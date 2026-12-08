@@ -14,7 +14,7 @@ Students need searchable boarding-house information and private communication wi
 
 ## 3. Features and screenshots
 
-Listings and filters; saved homes; private inquiries/replies; tenancies/charges/partial payments/overdue tracking; CSV report; local study accounts; campus route lookup; local payment simulation and Xendit TEST adapter.
+Listings and filters; saved homes; private inquiries/replies; tenancies/charges/partial payments/overdue tracking; CSV report; local study accounts; campus route lookup; local payment simulation and HitPay SANDBOX adapter.
 
 ![Desktop](docs/evidence/after-desktop.png)
 
@@ -115,7 +115,7 @@ Local study sign-in uses HttpOnly SameSite=Strict cookies. Supabase mode uses Au
 | GET | /api/checkouts/:id | Owning student | — | {id,status,payment_reference,...} | Read attempt |
 | POST | /api/checkouts/:id/refresh | Owning student | {} | {id,status,...} | Fetch authoritative provider session |
 | POST | /api/checkouts/:id/simulate | Local owning student | {outcome:"COMPLETED" / "FAILED" / "CANCELED" / "EXPIRED"} | {id,status,...} | Explicit local simulation only |
-| POST | /api/webhooks/xendit | Verified provider | Session webhook; x-callback-token header | {received:true} | Fetch/verify provider session and settle once |
+| POST | /api/webhooks/hitpay | Verified provider | Event webhook; Hitpay-Signature (raw-body HMAC) header | {received:true} | Fetch/verify provider session and settle once |
 | POST | /api/demo/reset | Local landlord | {} | {success:true} | Reset local demo; not used in production |
 
 Statuses: 200 read/update, 201 create, 204 archive (Python), 400 invalid, 401 unauthenticated, 403 forbidden, 404 absent, 409 conflict, 413 oversized, 429 rate limit (where enforced), 500 unexpected and 503 unavailable integration.
@@ -123,7 +123,7 @@ Statuses: 200 read/update, 201 create, 204 archive (Python), 400 invalid, 401 un
 
 ## 8. External APIs and payments
 
-[Nominatim](https://operations.osmfoundation.org/policies/nominatim/): geocoding public listing/campus locations only when requested, identifying repository URL by default; override with your contact, no autocomplete or bulk lookups, serialized <=1 request/second and 24-hour cache. [OSRM](https://project-osrm.org/docs/v5.24.0/api/): approximate driving distance; [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/): attributed map tiles, no offline download or prefetch. Demo public services have no availability guarantee; failures are shown without affecting rent data. [Xendit Payment Sessions](https://docs.xendit.co/v1-api/apidocs/create-session): test-only credentials needed; authenticated callback plus server retrieval. [Payment setup and failure handling](docs/PAYMENTS.md).
+[Nominatim](https://operations.osmfoundation.org/policies/nominatim/): geocoding public listing/campus locations only when requested, identifying repository URL by default; override with your contact, no autocomplete or bulk lookups, serialized <=1 request/second and 24-hour cache. [OSRM](https://project-osrm.org/docs/v5.24.0/api/): approximate driving distance; [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/): attributed map tiles, no offline download or prefetch. Demo public services have no availability guarantee; failures are shown without affecting rent data. [HitPay sandbox Payment Requests](https://docs.hitpayapp.com/apis/payment-request/create-request): test-only credentials needed; raw-body HMAC event verification plus server retrieval. [Payment setup and failure handling](docs/PAYMENTS.md).
 
 ## 9. Installation and local run
 
@@ -148,8 +148,9 @@ Open http://127.0.0.1:3001. `npm start` runs prestart (install including build d
 | TRUST_PROXY | 0 |
 | GEOCODING_CONTACT | https://github.com/nsxr100/haya-cs10-elec3 (override with your real contact) |
 | GEOCODING_URL | https://nominatim.openstreetmap.org |
-| XENDIT_TEST_KEY | Blank; supply locally only when using that service |
-| XENDIT_WEBHOOK_TOKEN | Blank; supply locally only when using that service |
+| PAYMENT_MODE | simulated locally, or hitpay-sandbox for real sandbox checkout |
+| HITPAY_API_KEY | Blank; supply locally only when using that service |
+| HITPAY_WEBHOOK_SALT | Blank; supply locally only when using that service |
 | APP_ORIGIN | Blank; supply locally only when using that service |
 | DATABASE_URL | Blank; supply locally only when using that service |
 | PGSSLROOTCERT | Blank; supply locally only when using that service |
@@ -230,3 +231,13 @@ OpenAI Codex assisted with the application foundation, requirements audit, code,
 | Kyerbie Adam Bautista | nsxr100 (existing account) | Project owner; personally review and explain AI-assisted changes |
 
 See [collaboration guide](docs/GITHUB.md), [presentation outline](docs/PRESENTATION.md), and [slides](docs/presentation.html). Speaking parts and personal contributions must be completed by the members themselves.
+
+### HitPay update — December 8, 2026
+
+Use DATA_MODE=demo with PAYMENT_MODE=hitpay-sandbox for local storage and HitPay sandbox, no Supabase needed. Modern event webhook /api/webhooks/hitpay requires endpoint salt and raw-body HMAC. Apply migration 003 after 002 for cloud storage. PHP/GCash sandbox support must be confirmed for the account; amounts are never silently converted to SGD. See [current setup](docs/HITPAY-SETUP.md). The native suite has 26 passing tests; earlier screenshots/reports remain historical. No real sandbox transaction is verified yet.
+
+### Xendit option restored
+PAYMENT_MODE=xendit-test now works with local demo data as well as Supabase. HitPay records remain intact. See [Xendit setup](docs/XENDIT-SETUP.md). Current native suite: 30 passing tests; production build passed. Real Xendit checkout verification is pending credentials.
+
+### Profiles and password recovery
+Both roles have My profile with display-name and current-password-verified password changes. Forgot password and single-use local reset links are implemented; real email sending requires configuration. See [setup guide](docs/ACCOUNT-RECOVERY.md). Email delivery is not configured or verified. Local reset tests use captured mail, not real emails. Native suite: 35 passing tests; browser profile/recovery checks passed on desktop and phone. Supabase users apply migration 004 and configure Auth recovery redirects.

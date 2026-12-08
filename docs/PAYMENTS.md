@@ -1,34 +1,74 @@
-# Test rent payments
+# HitPay sandbox setup — December 8, 2026
 
-## Local simulation (works now)
+The provider was switched from Xendit to HitPay. No production API endpoint is implemented. No real sandbox checkout has been verified yet: automated provider calls are mocked and local simulator receipts are not HitPay evidence.
 
-Run `npm run seed`, then `npm start`. Choose the local student or sign in with student01@example.test / StudyOnly!2026. Open My rent → Pay online (test) → Prepare test checkout. Simulate success, failure, cancellation or expiry. Each outcome is explicitly simulated; no payment request leaves the computer. Duplicate success cannot add another payment. A pending checkout blocks manual payments against its charge. Fail/cancel/expire releases the reservation. Receipts prefixed SIMULATED are not evidence of Xendit transactions.
+## Local simulation
 
-## Xendit TEST configuration (requires your account; not verified live)
+Leave DATA_MODE=demo and PAYMENT_MODE=simulated. Start the app, sign in with a sample student, open My rent → Pay online (test) → Prepare test checkout. Success/failure/cancel/expiry buttons are explicitly simulated. No provider requests or real money are involved. Repeated success records one receipt; pending checkout blocks manual payments.
 
-1. Create a dedicated Supabase test project. Apply `supabase/schema.sql` and `supabase/migrations/002-online-payments.sql`.
-2. In a local ignored `.env`, set DATA_MODE=supabase, the Supabase public URL/key, DATABASE_URL (server only), XENDIT_TEST_KEY (must begin xnd_development_), XENDIT_WEBHOOK_TOKEN and APP_ORIGIN (HTTPS). Never use real payment details or a production key. The normal Supabase data adapter continues to use authenticated users and RLS; the PostgreSQL connection is restricted to the trusted backend settlement/seed modules.
-3. Configure the provider's Payment Session webhooks to POST `APP_ORIGIN/api/webhooks/xendit`. Enable completed and expired events. A public HTTPS endpoint is required; deployment is deliberately deferred.
-4. Sign in as a student with an unpaid charge and open Pay online (test). The backend reserves the charge, calculates the amount and creates an AUTOMATIC capture PAY session. Only Xendit staging/dev checkout URLs are accepted.
-5. Complete a test checkout. The webhook validates x-callback-token using constant-time comparison, fetches the session from Xendit with the secret test credential, and matches reference, session ID, currency, amount and payment ID before recording a payment. Never trust a return URL. The status refresh endpoint uses the same authenticated confirmation path.
-6. Reopen the charge's checkout after returning to the site and click Check payment status. Session-storage remembers its reference in that browser. A restart does not lose checkout records in Supabase.
+## 1. Sandbox account
 
-## Transactions and failures
+Register at https://dashboard.sandbox.hit-pay.com/register and verify your email. This is separate from production. Follow the official sandbox guide's test-account instructions (currently Singapore test business, no business approval). Enable an available sandbox method in Settings → Payment Methods and generate a sandbox API key in Settings → API Keys / Developers.
 
-Cloud settlement locks the charge before the checkout, checks the remaining balance and inserts the unique provider payment reference and PAID transition in one database transaction. Manual record_payment uses the same charge lock and rejects a pending online checkout. Local simulation uses a serialized copy-on-write transaction and asynchronous atomic file replacement. Closed checkouts cannot later become paid through the local simulator.
+**PHP/GCash limitation:** This rent app uses PHP and refuses a different currency. HitPay's generic sandbox guide lists Singapore-oriented methods and does not promise sandbox GCash or PHP for every account. If your account rejects PHP, ask HitPay about a Philippines/PHP test configuration. Do not treat an SGD payment as PHP. Simulation remains available while this is unresolved. GCash sandbox support is not claimed.
 
-Provider creation timeouts are ambiguous: the checkout remains CREATING, and a retry reuses it instead of blindly charging twice. Do not release an ambiguous reservation automatically. Inspect the Xendit test dashboard using its reference_id. If a provider session exists, reconcile provider_id and checkout_url as an administrator, then use refresh; if none exists, confirm absence before marking the reservation FAILED in the database. Creation failure does not mark rent paid. Failed checkout attempts on an active provider session may be retried on the provider page; final expiry/cancellation releases the reservation after confirmation.
+## 2. Use local data — no Supabase required
 
-## Verification status and defense evidence
+Start a configured HTTPS tunnel to the running app: `ngrok http 3001`. Retain its HTTPS origin. A tunnel temporarily exposes the local demo; use fictional data and stop it after testing.
 
-Native tests exercise local outcomes, idempotency, rejected foreign charges, amount mismatch, token verification, mocked provider calls and SQL policies. Live provider checkout/webhook behavior is **not verified** without your account and public callback. Before defense, capture actual sandbox evidence: test pay button, hosted TEST checkout, provider-confirmed paid record/reference, and your API response. Current payment screenshots show LOCAL SIMULATION only.
+Edit the ignored file `F:\Desktop\activities\cs_js\.env`:
 
-Sources checked during implementation:
-- [Create a Payment Session](https://docs.xendit.co/v1-api/apidocs/create-session)
-- [Retrieve a session](https://docs.xendit.co/apidocs/get-session)
-- [Session webhooks](https://docs.xendit.co/apidocs/webhook-notification-sent-defined-webhook-url-updates-payment-session)
-- [Webhook authentication](https://docs.xendit.co/v1/docs/handling-webhooks)
+```dotenv
+DATA_MODE=demo
+PAYMENT_MODE=hitpay-sandbox
+HOST=127.0.0.1
+PORT=3001
+HITPAY_API_KEY=YOUR_SANDBOX_API_KEY
+HITPAY_WEBHOOK_SALT=YOUR_EVENT_ENDPOINT_SALT
+APP_ORIGIN=https://YOUR-TUNNEL-HOST
+```
 
-This implementation uses Payment Sessions rather than the legacy Invoice API.
+Copy the key from the sandbox dashboard, never production. The server always uses api.sandbox.hit-pay.com and only accepts checkout links on securecheckout.sandbox.hit-pay.com or checkout.sandbox.hit-pay.com. No production URL override is provided. Keep secrets out of chat, frontend code and Git.
 
-Seeded expired checkout rows are fictional sample records, not evidence of a provider session. Only provider-confirmed references from your own sandbox count as provider evidence.
+## 3. Register the modern event webhook
+
+In the sandbox Developers → Webhooks / Webhook Endpoints, register:
+
+```text
+https://YOUR-TUNNEL-HOST/api/webhooks/hitpay
+```
+
+Subscribe to payment_request.completed and payment_request.failed. Copy **that event endpoint's salt** into HITPAY_WEBHOOK_SALT, not the legacy API-key salt. The handler authenticates Hitpay-Signature using HMAC-SHA256 over the original JSON bytes. It then retrieves the authoritative request from HitPay. Webhook amounts and browser return URLs cannot mark rent paid.
+
+This uses dashboard event webhooks, not the legacy per-payment form-encoded callback. Do not point the legacy callback at this endpoint.
+
+Restart `npm.cmd start`. Open the app through the HTTPS tunnel URL, sign in there, and keep that origin through checkout. APP_ORIGIN must match. If the tunnel address changes, update .env and the dashboard endpoint, then restart.
+
+## 4. Verify a sandbox payment
+
+Choose a student with an unpaid charge. My rent → Pay online (test) → Prepare test checkout → Open HitPay sandbox checkout. Follow provider sandbox instructions and use only test data. The server sends the outstanding PHP balance and disables repeated payments. The app does not enable provider email/SMS receipts.
+
+A confirmed request creates one payment labelled HitPay sandbox and updates the balance. Check payment status provides authenticated refresh if a webhook is delayed. The HITPAY-SANDBOX-prefixed receipt identifies the completed provider request; it is not a claimed GCash transaction ID. Refresh the landlord page to see the updated balance.
+
+Capture real evidence only after it exists: pay button, hosted checkout, provider confirmation, paid record and verified API result. Historical screenshots may show previous labels and are not current HitPay evidence.
+
+## Optional Supabase
+
+Apply schema.sql, migrations/002-online-payments.sql and migrations/003-hitpay-sandbox.sql in order. Set DATA_MODE=supabase, PAYMENT_MODE=hitpay-sandbox and the usual Supabase URL/publishable key and backend DATABASE_URL. Migration 003 preserves historical Xendit rows instead of relabelling them. Local records do not automatically migrate. No cloud changes have been performed.
+
+## Failure handling and mode changes
+
+Ambiguous creation failures stay CREATING to prevent duplicate payment. Reconcile the provider request using its reference before releasing a reservation or trying another payment. Failed/expired/canceled requests create no receipt; closed attempts cannot settle later without reconciliation. Local writes are serialized and PostgreSQL settlement locks the charge before checkout. Both prevent duplicate receipts and overpayment.
+
+Before switching modes, finish or expire pending simulation attempts using the simulator. Historical Xendit attempts require separate reconciliation and cannot be refreshed as HitPay. Never relabel old receipts or provider IDs.
+
+## Official references
+
+- https://docs.hitpayapp.com/apis/guide/sandbox
+- https://docs.hitpayapp.com/apis/payment-request/create-request
+- https://docs.hitpayapp.com/apis/payment-request/get-payment-status
+- https://docs.hitpayapp.com/apis/guide/events
+
+## Amount-format recovery fix
+
+HitPay may return grouped amounts such as 3,500.00. The adapter validates the grouping and parses exact cents. A pending creation without a stored provider ID can now be recovered read-only by its unique reference; it never creates a second request. This was checked against the existing pending sandbox request. Completed payment and webhook evidence are still pending. Current native suite: 28 passing tests.

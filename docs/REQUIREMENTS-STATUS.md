@@ -12,12 +12,12 @@
 - Separate local Git repository and requirements-completion branch; public repository: https://github.com/nsxr100/haya-cs10-elec3.
 - Campus geocoding, driving distance and attributed endpoint map; city fallback is labelled.
 - Explicit local payment success/failure/cancel/expiry simulation and idempotent receipt.
-- Xendit TEST Payment Session adapter, authenticated callback/server retrieval, PostgreSQL charge locks, pending reservation and manual-payment exclusion.
+- HitPay SANDBOX Payment Session adapter, authenticated callback/server retrieval, PostgreSQL charge locks, pending reservation and manual-payment exclusion.
 
 ## Prepared but cannot be verified without your accounts
 
 - Supabase project setup, admin cloud seeding and live Auth/RLS behavior.
-- Xendit TEST checkout creation, hosted checkout, public webhook delivery and genuine provider evidence. Local simulation is not provider evidence.
+- HitPay SANDBOX checkout creation, hosted checkout, public webhook delivery and genuine provider evidence. Local simulation is not provider evidence.
 
 ## Deliberately left to the group
 

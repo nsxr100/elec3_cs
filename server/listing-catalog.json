@@ -1,0 +1,322 @@
+{
+  "a0000000-0000-4000-8000-000000000001": {
+    "image": "/images/listings/1616486338812-3dadae4b4ace.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Study area",
+      "Kitchen"
+    ],
+    "description": "Fictional listing 1: a student accommodation option with a shared study table. Included facilities are Wi-Fi, Study area, Kitchen. Viewing slot: 8:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 1 policy: quiet hours begin at 9 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use."
+  },
+  "a0000000-0000-4000-8000-000000000002": {
+    "image": "/images/listings/1615874959474-d609969a20ed.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Study area",
+      "Parking"
+    ],
+    "description": "Fictional listing 2: a student accommodation option with an airy common lounge. Included facilities are Wi-Fi, Study area, Parking. Viewing slot: 9:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 2 policy: quiet hours begin at 10 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room."
+  },
+  "a0000000-0000-4000-8000-000000000003": {
+    "image": "/images/listings/1522708323590-d24dbb6b0267.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Kitchen",
+      "Parking"
+    ],
+    "description": "Fictional listing 3: a student accommodation option with a compact dining corner. Included facilities are Wi-Fi, Kitchen, Parking. Viewing slot: 10:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 3 policy: quiet hours begin at 11 PM; visitors until 7 PM by arrangement. Parking requires prior arrangement."
+  },
+  "a0000000-0000-4000-8000-000000000004": {
+    "image": "/images/listings/1616594039964-ae9021a400a0.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Laundry",
+      "Air conditioning"
+    ],
+    "description": "Fictional listing 4: a student accommodation option with a shaded outdoor sitting area. Included facilities are Wi-Fi, Laundry, Air conditioning. Viewing slot: 11:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 4 policy: quiet hours begin at 9 PM; visitors until 8 PM by arrangement. Common study space closes at 10 PM."
+  },
+  "a0000000-0000-4000-8000-000000000005": {
+    "image": "/images/listings/1505693416388-ac5ce068fe85.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Private bath",
+      "Parking"
+    ],
+    "description": "Fictional listing 5: a student accommodation option with a reading nook. Included facilities are Wi-Fi, Private bath, Parking. Viewing slot: 12:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 5 policy: quiet hours begin at 10 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use."
+  },
+  "a0000000-0000-4000-8000-000000000006": {
+    "image": "/images/listings/1560448204-e02f11c3d0e2.jpg",
+    "amenities": [
+      "Study area",
+      "Kitchen",
+      "Parking"
+    ],
+    "description": "Fictional listing 6: a student accommodation option with a shared preparation counter. Included facilities are Study area, Kitchen, Parking. Viewing slot: 13:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 6 policy: quiet hours begin at 11 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room."
+  },
+  "8b7ee99b-5340-4382-8c00-3210c9e5652a": {
+    "image": "/images/listings/1600585154340-be6161a56a0c.jpg",
+    "amenities": [
+      "Study area",
+      "Laundry",
+      "Air conditioning"
+    ],
+    "description": "Fictional listing 7: a student accommodation option with a quiet upstairs corridor. Included facilities are Study area, Laundry, Air conditioning. Viewing slot: 14:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 7 policy: quiet hours begin at 9 PM; visitors until 7 PM by arrangement. Parking requires prior arrangement.",
+    "title": "Acacia Study Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 1, Dagupan City, Pangasinan"
+  },
+  "97165510-4b13-47b7-839b-9be0ce2d6ac7": {
+    "image": "/images/listings/1600607687920-4e2a09cf159d.jpg",
+    "amenities": [
+      "Study area",
+      "Private bath",
+      "Parking"
+    ],
+    "description": "Fictional listing 8: a student accommodation option with a small courtyard. Included facilities are Study area, Private bath, Parking. Viewing slot: 15:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 8 policy: quiet hours begin at 10 PM; visitors until 8 PM by arrangement. Common study space closes at 10 PM.",
+    "title": "Bamboo Courtyard",
+    "city": "Dagupan City",
+    "address": "Sample Road 2, Dagupan City, Pangasinan"
+  },
+  "04dbe869-31cc-4fa7-878d-d04007293700": {
+    "image": "/images/listings/1600566753086-00f18fb6b3ea.jpg",
+    "amenities": [
+      "Kitchen",
+      "Laundry",
+      "Air conditioning"
+    ],
+    "description": "Fictional listing 9: a student accommodation option with a shared study table. Included facilities are Kitchen, Laundry, Air conditioning. Viewing slot: 16:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 9 policy: quiet hours begin at 11 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use.",
+    "title": "Cedar Corner Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 3, Dagupan City, Pangasinan"
+  },
+  "b45c73fa-5978-4368-8400-676e21bc7f4b": {
+    "image": "/images/listings/1600210492486-724fe5c67fb0.jpg",
+    "amenities": [
+      "Kitchen",
+      "Private bath",
+      "Parking"
+    ],
+    "description": "Fictional listing 10: a student accommodation option with an airy common lounge. Included facilities are Kitchen, Private bath, Parking. Viewing slot: 8:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 10 policy: quiet hours begin at 9 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room.",
+    "title": "Dahlia Student House",
+    "city": "Dagupan City",
+    "address": "Sample Road 4, Dagupan City, Pangasinan"
+  },
+  "0370d80b-1d93-45e2-8131-224170c380e4": {
+    "image": "/images/listings/1600047509807-ba8f99d2cdde.jpg",
+    "amenities": [
+      "CCTV",
+      "Air conditioning",
+      "Parking"
+    ],
+    "description": "Fictional listing 11: a student accommodation option with a compact dining corner. Included facilities are CCTV, Air conditioning, Parking. Viewing slot: 9:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 11 policy: quiet hours begin at 10 PM; visitors until 7 PM by arrangement. Parking requires prior arrangement.",
+    "title": "Elm Shared Living",
+    "city": "Dagupan City",
+    "address": "Sample Road 5, Dagupan City, Pangasinan"
+  },
+  "e1d2bf66-6acd-477b-8f3c-00824b483040": {
+    "image": "/images/listings/1600573472591-ee6b68d14c68.jpg",
+    "amenities": [
+      "Air conditioning",
+      "Private bath",
+      "Parking"
+    ],
+    "description": "Fictional listing 12: a student accommodation option with a shaded outdoor sitting area. Included facilities are Air conditioning, Private bath, Parking. Viewing slot: 10:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 12 policy: quiet hours begin at 11 PM; visitors until 8 PM by arrangement. Common study space closes at 10 PM.",
+    "title": "Fern Garden Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 6, Dagupan City, Pangasinan"
+  },
+  "0868f2c1-4a0e-4f64-85e8-262f97d589a3": {
+    "image": "/images/listings/1600607687939-ce8a6c25118c.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Study area",
+      "Private bath"
+    ],
+    "description": "Fictional listing 13: a student accommodation option with a reading nook. Included facilities are Wi-Fi, Study area, Private bath. Viewing slot: 11:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 13 policy: quiet hours begin at 9 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use.",
+    "title": "Grove Studio House",
+    "city": "Dagupan City",
+    "address": "Sample Road 7, Dagupan City, Pangasinan"
+  },
+  "5c105e96-2c8c-4553-8a19-e640e496fa41": {
+    "image": "/images/listings/1600607688969-a5bfcd646154.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Kitchen",
+      "Private bath"
+    ],
+    "description": "Fictional listing 14: a student accommodation option with a shared preparation counter. Included facilities are Wi-Fi, Kitchen, Private bath. Viewing slot: 12:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 14 policy: quiet hours begin at 10 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room.",
+    "title": "Hibiscus Residence",
+    "city": "Dagupan City",
+    "address": "Sample Road 8, Dagupan City, Pangasinan"
+  },
+  "10311b90-1543-4306-8bd4-028690e60ad0": {
+    "image": "/images/listings/1600566753190-17f0baa2a6c3.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "CCTV",
+      "Parking"
+    ],
+    "description": "Fictional listing 15: a student accommodation option with a quiet upstairs corridor. Included facilities are Wi-Fi, CCTV, Parking. Viewing slot: 13:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 15 policy: quiet hours begin at 11 PM; visitors until 7 PM by arrangement. Parking requires prior arrangement.",
+    "title": "Ivy Quiet Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 9, Dagupan City, Pangasinan"
+  },
+  "84199219-2e65-4657-8c51-779a8e921cdd": {
+    "image": "/images/listings/1600566752355-35792bedcfea.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Air conditioning",
+      "Parking"
+    ],
+    "description": "Fictional listing 16: a student accommodation option with a small courtyard. Included facilities are Wi-Fi, Air conditioning, Parking. Viewing slot: 14:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 16 policy: quiet hours begin at 9 PM; visitors until 8 PM by arrangement. Common study space closes at 10 PM.",
+    "title": "Jasmine Student Lodge",
+    "city": "Dagupan City",
+    "address": "Sample Road 10, Dagupan City, Pangasinan"
+  },
+  "fb554363-918c-4746-8a96-0ecff65926d2": {
+    "image": "/images/listings/1600566752229-250ed79470f8.jpg",
+    "amenities": [
+      "Study area",
+      "Kitchen",
+      "Private bath"
+    ],
+    "description": "Fictional listing 17: a student accommodation option with a shared study table. Included facilities are Study area, Kitchen, Private bath. Viewing slot: 15:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 17 policy: quiet hours begin at 10 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use.",
+    "title": "Kapok Boarding House",
+    "city": "Dagupan City",
+    "address": "Sample Road 11, Dagupan City, Pangasinan"
+  },
+  "6050adc0-a21f-4982-89ed-725db6ac6c3e": {
+    "image": "/images/listings/1600607687644-c7171b42498f.jpg",
+    "amenities": [
+      "Study area",
+      "CCTV",
+      "Parking"
+    ],
+    "description": "Fictional listing 18: a student accommodation option with an airy common lounge. Included facilities are Study area, CCTV, Parking. Viewing slot: 16:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 18 policy: quiet hours begin at 11 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room.",
+    "title": "Laurel Room Rentals",
+    "city": "Dagupan City",
+    "address": "Sample Road 12, Dagupan City, Pangasinan"
+  },
+  "d7298af1-7749-47f8-81b5-f22fed822227": {
+    "image": "/images/listings/1560185007-cde436f6a4d0.jpg",
+    "amenities": [
+      "Study area",
+      "Air conditioning",
+      "Parking"
+    ],
+    "description": "Fictional listing 19: a student accommodation option with a compact dining corner. Included facilities are Study area, Air conditioning, Parking. Viewing slot: 8:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 19 policy: quiet hours begin at 9 PM; visitors until 7 PM by arrangement. Parking requires prior arrangement.",
+    "title": "Magnolia Study Home",
+    "city": "Dagupan City",
+    "address": "Sample Road 13, Dagupan City, Pangasinan"
+  },
+  "24b23f81-b191-4980-8925-bc5f9f1f00e2": {
+    "image": "/images/listings/1560185127-6ed189bf02f4.jpg",
+    "amenities": [
+      "Kitchen",
+      "CCTV",
+      "Parking"
+    ],
+    "description": "Fictional listing 20: a student accommodation option with a shaded outdoor sitting area. Included facilities are Kitchen, CCTV, Parking. Viewing slot: 9:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 20 policy: quiet hours begin at 10 PM; visitors until 8 PM by arrangement. Common study space closes at 10 PM.",
+    "title": "Narra Student Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 14, Dagupan City, Pangasinan"
+  },
+  "064a6050-cd58-4e4e-8dd4-e356ea1fdb54": {
+    "image": "/images/listings/1598928506311-c55ded91a20c.jpg",
+    "amenities": [
+      "Kitchen",
+      "Air conditioning",
+      "Parking"
+    ],
+    "description": "Fictional listing 21: a student accommodation option with a reading nook. Included facilities are Kitchen, Air conditioning, Parking. Viewing slot: 10:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 21 policy: quiet hours begin at 11 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use.",
+    "title": "Orchid Corner House",
+    "city": "Dagupan City",
+    "address": "Sample Road 15, Dagupan City, Pangasinan"
+  },
+  "982a6af0-e207-441a-8518-0f3af73f90de": {
+    "image": "/images/listings/1586023492125-27b2c045efd7.jpg",
+    "amenities": [
+      "CCTV",
+      "Air conditioning",
+      "Private bath"
+    ],
+    "description": "Fictional listing 22: a student accommodation option with a shared preparation counter. Included facilities are CCTV, Air conditioning, Private bath. Viewing slot: 11:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 22 policy: quiet hours begin at 9 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room.",
+    "title": "Palm Shared Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 16, Dagupan City, Pangasinan"
+  },
+  "db2db3d7-4e45-492c-88c8-28ce11a67924": {
+    "image": "/images/listings/1493809842364-78817add7ffb.jpg",
+    "amenities": [
+      "Laundry",
+      "Private bath",
+      "Parking"
+    ],
+    "description": "Fictional listing 23: a student accommodation option with a quiet upstairs corridor. Included facilities are Laundry, Private bath, Parking. Viewing slot: 12:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 23 policy: quiet hours begin at 10 PM; visitors until 7 PM by arrangement. Parking requires prior arrangement.",
+    "title": "Rosal Study Suites",
+    "city": "Dagupan City",
+    "address": "Sample Road 17, Dagupan City, Pangasinan"
+  },
+  "e30b2db0-1870-44a8-85fd-91bb5338c5f6": {
+    "image": "/images/listings/1512917774080-9991f1c4c750.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Study area",
+      "Air conditioning"
+    ],
+    "description": "Fictional listing 24: a student accommodation option with a small courtyard. Included facilities are Wi-Fi, Study area, Air conditioning. Viewing slot: 13:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 24 policy: quiet hours begin at 11 PM; visitors until 8 PM by arrangement. Common study space closes at 10 PM.",
+    "title": "Sampaguita Residence",
+    "city": "Dagupan City",
+    "address": "Sample Road 18, Dagupan City, Pangasinan"
+  },
+  "19546748-1792-498d-8c6b-2cc302bf1fe2": {
+    "image": "/images/listings/1484154218962-a197022b5858.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "Kitchen",
+      "Air conditioning"
+    ],
+    "description": "Fictional listing 25: a student accommodation option with a shared study table. Included facilities are Wi-Fi, Kitchen, Air conditioning. Viewing slot: 14:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 25 policy: quiet hours begin at 9 PM; visitors until 5 PM by arrangement. Shared kitchen must be cleaned after use.",
+    "title": "Talisay Student Home",
+    "city": "Dagupan City",
+    "address": "Sample Road 19, Dagupan City, Pangasinan"
+  },
+  "0142ee0a-a7f0-4aec-87d0-03db305a7f0f": {
+    "image": "/images/listings/1513694203232-719a280e022f.jpg",
+    "amenities": [
+      "Wi-Fi",
+      "CCTV",
+      "Private bath"
+    ],
+    "description": "Fictional listing 26: a student accommodation option with an airy common lounge. Included facilities are Wi-Fi, CCTV, Private bath. Viewing slot: 15:00 by appointment. Confirm utilities and room condition during your visit.",
+    "rules": "Listing 26 policy: quiet hours begin at 10 PM; visitors until 6 PM by arrangement. Laundry is scheduled by room.",
+    "title": "Yakal Corner Rooms",
+    "city": "Dagupan City",
+    "address": "Sample Road 20, Dagupan City, Pangasinan"
+  }
+}

@@ -16,3 +16,6 @@ Source image IDs (https://images.unsplash.com/<ID>):
 [Unsplash license](https://unsplash.com/license).
 Icons: Lucide (ISC). Fonts: DM Sans and Manrope (SIL Open Font License),
 bundled through the Fontsource variable-font npm packages.
+
+## Distinct sample listing photos
+26 separate Unsplash source photos are stored in public/images/listings. sources.json records their URLs and checksums. Each is illustrative and does not verify a listing or its amenities. Sample features, rules and descriptions are separate catalog data in server/listing-catalog.json. The local catalog upgrade runs once without changing accounts, leases, charges, payments, owner IDs or availability. Later landlord edits are preserved.

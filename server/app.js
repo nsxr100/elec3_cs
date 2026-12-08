@@ -1,3 +1,5 @@
+import {registerAccountManagement} from './account-management.js';
+import {upgradeLocalCatalog,listingImages} from './listing-catalog.js';
 import express from 'express';
 import session from 'express-session';
 import helmet from 'helmet';
@@ -14,7 +16,7 @@ import { registerPayments, pending } from './payments.js';
 
 const uuid = z.uuid();
 const text = max => z.string().trim().min(1).max(max);
-const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), image: z.string().regex(/^\/images\/room-[1-6]\.jpg$/) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
+const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), image: z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value, 'Use a valid date.');
 const leaseSchema = z.object({ listing_id: uuid, tenant_name: text(100), tenant_email: z.email(), room: text(80), monthly_rent: z.number().min(100).max(100000), due_day: z.number().int().min(1).max(28), start_date: dateSchema, end_date: dateSchema }).refine(v => v.end_date >= v.start_date, { message: 'End date must not precede start date.' });
 export function chargeSummary(charge, payments, asOf = today()) {
@@ -25,7 +27,7 @@ export function chargeSummary(charge, payments, asOf = today()) {
 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };
 const parse = (schema, data) => { const result = schema.safeParse(data); if (!result.success) fail(400, result.error.issues.map(i => i.message).join(' ')); return result.data; };
 
-export function createApp({ mode = 'demo', file, config = {}, store, geography = createGeography(), paymentProvider } = {}) {
+export function createApp({ mode = 'demo', file, config = {}, store, geography = createGeography(), paymentProvider, mailSender, allowDemoLogin = false, paymentMode = process.env.PAYMENT_MODE || (mode==='demo'?'simulated':'hitpay-sandbox') } = {}) {
   if (!['demo', 'supabase'].includes(mode)) throw new Error('DATA_MODE must be demo or supabase.');
   if (mode === 'supabase' && (!config.url || !config.key)) throw new Error('Supabase mode needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.');
   if (config.key?.startsWith('sb_secret_')) throw new Error('Use a publishable key, never a secret key.');
@@ -33,6 +35,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const payload = JSON.parse(Buffer.from(config.key.split('.')[1], 'base64url').toString());
     if (payload.role === 'service_role') throw new Error('Service-role keys are not supported. Use the anon key.');
   }
+  if(!['simulated','hitpay-sandbox','xendit-test'].includes(paymentMode))throw new Error('PAYMENT_MODE must be simulated, hitpay-sandbox or xendit-test.');
+  if(mode!=='demo'&&paymentMode==='simulated')throw new Error('Simulation requires local demo data mode.');
   const app = express();
   if (config.auditFile) {
     fs.mkdirSync(path.dirname(config.auditFile), {recursive:true});
@@ -42,8 +46,9 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     });
   }
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
-  app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org'], connectSrc: ["'self'", ...(config.url ? [config.url] : [])] } } }));
-  app.use(express.json({ limit: '32kb' }));
+  // OSM requires a browser Referer; send only the origin to cross-origin services.
+  app.use(helmet({ referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org'], connectSrc: ["'self'", ...(config.url ? [config.url, new URL(config.url).origin.replace(/^http/, 'ws')] : [])] } } }));
+  app.use(express.json({ limit: '32kb', verify:(req,res,bytes)=>{if(req.path==='/api/webhooks/hitpay')req.rawBody=Buffer.from(bytes);} }));
   app.use('/api', rateLimit({ windowMs: 60000, limit: 240, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests. Please wait a moment.' } }));
   if (mode === 'demo') app.use(session({ secret: randomBytes(32).toString('hex'), resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'strict', maxAge: 8 * 3600000 } }));
   // Serialize local writes so simultaneous payments cannot spend the same balance.
@@ -59,7 +64,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     next();
   });
   const local = store || (mode === 'demo' ? new LocalStore(file) : null);
-  app.get('/api/config', (req, res) => res.json({ mode, supabaseUrl: config.url || '', supabaseKey: mode === 'supabase' ? config.key : '', today: today() }));
+  if(local?.file)upgradeLocalCatalog(local).catch(()=>console.error('Listing catalog upgrade failed.'));
+  app.get('/api/config', (req, res) => res.json({ mode, paymentMode, supabaseUrl: config.url || '', supabaseKey: mode === 'supabase' ? config.key : '', today: today() }));
   app.get('/api/health', (req, res) => res.json({ status: 'ok', mode }));
   if (mode === 'demo') {
     app.post('/api/auth/register', async (req, res) => {
@@ -67,15 +73,16 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
       if ((await local.all('profiles')).some(p=>p.email.toLowerCase()===input.email.toLowerCase())) fail(409,'This email is already registered.');
       const {password,...profile}=input;
       const user=await local.insert('profiles',{...profile,email:input.email.toLowerCase(),password_hash:await hashPassword(password)});
-      req.session.regenerate(error=>{if(error)return res.status(500).json({message:'Could not create the session.'});req.session.userId=user.id;res.status(201).json(publicProfile(user));});
+      req.session.regenerate(error=>{if(error)return res.status(500).json({message:'Could not create the session.'});req.session.userId=user.id;req.session.authVersion=user.auth_version||0;res.status(201).json(publicProfile(user));});
     });
     app.post('/api/auth/login', async (req,res)=> {
       const input=parse(z.object({email:z.email(),password:z.string().min(1).max(256)}),req.body);
       const user=(await local.all('profiles')).find(p=>p.email.toLowerCase()===input.email.toLowerCase());
       if(!user || !await verifyPassword(input.password,user.password_hash)) fail(401,'Email or password is incorrect.');
-      req.session.regenerate(error=>{if(error)return res.status(500).json({message:'Could not create the session.'});req.session.userId=user.id;res.json(publicProfile(user));});
+      req.session.regenerate(error=>{if(error)return res.status(500).json({message:'Could not create the session.'});req.session.userId=user.id;req.session.authVersion=user.auth_version||0;res.json(publicProfile(user));});
     });
     app.post('/api/auth/demo', (req, res) => {
+      if(!allowDemoLogin)return res.status(404).json({message:'Password-free login is disabled.'});
       const role = parse(z.enum(['student', 'landlord']), req.body.role);
       req.session.userId = role === 'landlord' ? DEMO_LANDLORD : DEMO_STUDENT;
       res.json({ success: true });
@@ -87,7 +94,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
       if (mode === 'demo') {
         req.store = local;
         const profile = (await local.all('profiles')).find(p => p.id === req.session.userId);
-        req.user = profile ? publicProfile(profile) : null;
+        req.user = profile && (profile.auth_version||0)===(req.session.authVersion||0) ? publicProfile(profile) : null;
       } else {
         const authorization = req.get('Authorization') || '';
         const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : null;
@@ -108,7 +115,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   const auth = (req, res, next) => { if (!req.user) return next(Object.assign(new Error('Please sign in to continue.'), { status: 401 })); next(); };
   const landlord = (req, res, next) => auth(req, res, () => { if (req.user.role !== 'landlord') return next(Object.assign(new Error('Landlord access is required.'), { status: 403 })); next(); });
   const ownListing = async (req, id) => { const item = (await req.store.all('listings')).find(x => x.id === id); if (!item) fail(404, 'This home was not found.'); if (item.owner_id !== req.user.id) fail(403, 'You do not own this listing.'); return item; };
-  registerPayments(app, {mode,local,auth,pool:config.pool,providerFactory:paymentProvider});
+  registerAccountManagement(app,{mode,local,auth,mailSender});
+  registerPayments(app, {mode,paymentMode,local,auth,pool:config.pool,providerFactory:paymentProvider});
   app.get('/api/listings/:id/campus-route', async (req,res)=> {
     const listing=(await req.store.all('listings')).find(x=>x.id===req.params.id);
     if(!listing) fail(404,'Home not found.');

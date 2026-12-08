@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import {createApp} from '../server/app.js';
 import {LocalStore} from '../server/store.js';
-import {LocalPaymentLedger,verifyWebhook,validateConfirmation,createXendit} from '../server/payments.js';
+import {LocalPaymentLedger,verifyWebhook,validateConfirmation} from '../server/payments.js';
 import {createGeography} from '../server/geography.js';
 import {DEMO_STUDENT} from '../server/seed.js';
 
 test('local study accounts store hashes, enforce uniqueness and authenticate safely',async()=>{
-  const store=new LocalStore(),app=createApp({store}),agent=request.agent(app);
+  const store=new LocalStore(),app=createApp({allowDemoLogin:true,store}),agent=request.agent(app);
   const data={name:'Study User',email:'study@example.test',password:'study-password',role:'student'};
   const response=await agent.post('/api/auth/register').send(data).expect(201);
   assert.equal(response.body.password_hash,undefined);
@@ -21,7 +21,7 @@ test('local study accounts store hashes, enforce uniqueness and authenticate saf
 });
 
 test('checkout pays only server balance, reuses pending sessions and rejects foreign charges',async()=>{
-  const store=new LocalStore(),app=createApp({store}),student=request.agent(app),landlord=request.agent(app);
+  const store=new LocalStore(),app=createApp({allowDemoLogin:true,store}),student=request.agent(app),landlord=request.agent(app);
   await student.post('/api/auth/demo').send({role:'student'});
   await landlord.post('/api/auth/demo').send({role:'landlord'});
   const charge=(await student.get('/api/rent')).body.charges.find(c=>c.balance>0);
@@ -41,7 +41,7 @@ test('checkout pays only server balance, reuses pending sessions and rejects for
 });
 test('failed, cancelled and expired attempts create no payment; invalid outcomes fail',async()=>{
   for(const outcome of ['FAILED','CANCELED','EXPIRED']){
-    const store=new LocalStore(),app=createApp({store}),agent=request.agent(app);
+    const store=new LocalStore(),app=createApp({allowDemoLogin:true,store}),agent=request.agent(app);
     await agent.post('/api/auth/demo').send({role:'student'});
     const charge=(await agent.get('/api/rent')).body.charges.find(c=>c.balance>0);
     const checkout=(await agent.post('/api/checkouts').send({charge_id:charge.id})).body;
@@ -59,15 +59,7 @@ test('provider verification rejects tokens, wrong amounts, currencies and missin
   const session={reference_id:'a',payment_session_id:'ps-a',amount:100,currency:'PHP',session_type:'PAY',status:'COMPLETED',payment_id:'py-a'};
   assert.equal(validateConfirmation(checkout,session),'COMPLETED');
   for(const change of [{amount:1},{currency:'USD'},{reference_id:'b'},{payment_id:null},{session_type:'SAVE'}]) assert.throws(()=>validateConfirmation(checkout,{...session,...change}));
-  assert.throws(()=>createXendit({key:'xnd_production_no',origin:'https://example.test'}));
-});
-test('Xendit fetch is mocked, uses server payload, handles errors and requires test checkout URLs',async()=>{
-  const fetcher=mock.fn(async()=>({ok:true,json:async()=>({payment_session_id:'ps-test',payment_link_url:'https://checkout-staging.xendit.co/sessions/ps-test'})}));
-  const provider=createXendit({key:'xnd_development_fake',origin:'https://example.test',fetcher});
-  const session=await provider.create({id:'test-ref',amount:1200});assert.equal(session.status,'ACTIVE');
-  const body=JSON.parse(fetcher.mock.calls[0].arguments[1].body);assert.equal(body.amount,1200);assert.equal(body.capture_method,'AUTOMATIC');
-  await assert.rejects(createXendit({key:'xnd_development_fake',origin:'https://example.test',fetcher:mock.fn(async()=>{throw Error('timeout');})}).create({id:'a',amount:100}));
-  await assert.rejects(createXendit({key:'xnd_development_fake',origin:'https://example.test',fetcher:mock.fn(async()=>({ok:false}))}).get('missing'));
+
 });
 test('campus API geocodes at <=1 request/second, caches, and handles upstream failure',async()=>{
   let now=10000;const waits=[];

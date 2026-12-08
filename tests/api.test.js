@@ -12,13 +12,14 @@ describe('CS-10 API and authorization', () => {
   let app, student, landlord, store;
   beforeEach(async () => {
     store = new LocalStore();
-    app = createApp({ store });
+    app = createApp({allowDemoLogin:true, store });
     student = request.agent(app); landlord = request.agent(app);
     await student.post('/api/auth/demo').send({ role: 'student' }).expect(200);
     await landlord.post('/api/auth/demo').send({ role: 'landlord' }).expect(200);
   });
   test('lists and filters public homes; blocks unauthenticated private data', async () => {
     const all = await request(app).get('/api/listings').expect(200);
+    expect(all.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(all.body).toHaveLength(6);
     const found = await request(app).get('/api/listings?q=Willow&max=4000&available=true').expect(200);
     expect(found.body).toHaveLength(1);

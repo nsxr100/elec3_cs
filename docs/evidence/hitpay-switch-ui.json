@@ -1,0 +1,9 @@
+{
+  "workflow": "Real local simulator UI: prepare checkout, simulated success, balance refresh",
+  "provider_verification": "Not run: HitPay account, salt and tunnel not yet supplied",
+  "viewports": [
+    1440,
+    390
+  ],
+  "page_errors": []
+}

@@ -29,7 +29,15 @@ Local study sign-in uses HttpOnly SameSite=Strict cookies. Supabase mode uses Au
 | GET | /api/checkouts/:id | Owning student | — | {id,status,payment_reference,...} | Read attempt |
 | POST | /api/checkouts/:id/refresh | Owning student | {} | {id,status,...} | Fetch authoritative provider session |
 | POST | /api/checkouts/:id/simulate | Local owning student | {outcome:"COMPLETED" / "FAILED" / "CANCELED" / "EXPIRED"} | {id,status,...} | Explicit local simulation only |
-| POST | /api/webhooks/xendit | Verified provider | Session webhook; x-callback-token header | {received:true} | Fetch/verify provider session and settle once |
+| POST | /api/webhooks/hitpay | Verified provider | Event webhook; Hitpay-Signature (raw-body HMAC) header | {received:true} | Fetch/verify provider session and settle once |
 | POST | /api/demo/reset | Local landlord | {} | {success:true} | Reset local demo; not used in production |
 
 Statuses: 200 read/update, 201 create, 204 archive (Python), 400 invalid, 401 unauthenticated, 403 forbidden, 404 absent, 409 conflict, 413 oversized, 429 rate limit (where enforced), 500 unexpected and 503 unavailable integration.
+
+## Account management
+
+- PUT /api/account/profile: authenticated, JSON {name}; cannot alter role/email/id.
+- POST /api/account/password: local authenticated, {current_password,password}; revokes other sessions.
+- POST /api/auth/forgot-password: local public, {email}; generic response, rate limit, no tokens returned. Returns 503 if email is not configured.
+- POST /api/auth/reset-password: local public, {token,password}; single-use 15-minute token, rate limit, revokes all local sessions.
+- Supabase password/recovery operations use Supabase Auth in the browser; profile changes use the own-record API with column-level grants and RLS.

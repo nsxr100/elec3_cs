@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-08",
+  "native_test_command": "npm.cmd test",
+  "native_tests_passed": 26,
+  "native_tests_failed": 0,
+  "build_command": "npm.cmd run build",
+  "build_result": "passed",
+  "provider_checks": "Mocked HitPay create/status calls, signed raw-body webhooks, mismatch rejection, idempotent local settlement and PostgreSQL migration/settlement",
+  "browser_checks": "Local simulator checkout and success, desktop and phone, no page errors",
+  "real_hitpay_sandbox_verification": "Pending account credentials, event webhook salt, public HTTPS tunnel and account PHP support",
+  "cloud_migrations_applied": false,
+  "scope": "cs_js only; local testing preserved; no deployment or account creation"
+}
