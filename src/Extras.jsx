@@ -1,3 +1,4 @@
+import {PasswordInput} from './PasswordInput';
 import React, {useState, useEffect, useRef} from 'react';
 import 'leaflet/dist/leaflet.css';
 import {api} from './api';
@@ -8,7 +9,7 @@ export function LocalAccounts({success,forgot}) {
     event.preventDefault();setBusy(true);setMessage('');
     try {await api('/auth/'+(signup?'register':'login'),{method:'POST',body:Object.fromEntries(new FormData(event.currentTarget))});success();}
     catch(error){setMessage(error.message);}finally{setBusy(false);}
-  }}>{signup && <><label className="field"><span>Name</span><input name="name" required maxLength={100}/></label><label className="field"><span>Role</span><select name="role"><option value="student">Student</option><option value="landlord">Landlord</option></select></label></>}<label className="field"><span>Email</span><input type="email" name="email" autoComplete="username" autoFocus required/></label><label className="field"><span>Password</span><input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={8} maxLength={256}/></label><p role="status">{message}</p><button className="btn primary" disabled={busy}>{busy?'Working…':signup?'Create study account':'Sign in'}</button><button type="button" className="text-btn" onClick={()=>setSignup(!signup)}>{signup?'Use an existing account':'Create a new account'}</button>{!signup&&<button type="button" className="text-btn" onClick={forgot}>Forgot password?</button>}</form></section>;
+  }}>{signup && <><label className="field"><span>Name</span><input name="name" required maxLength={100}/></label><label className="field"><span>Role</span><select name="role"><option value="student">Student</option><option value="landlord">Landlord</option></select></label></>}<label className="field"><span>Email</span><input type="email" name="email" autoComplete="username" autoFocus required/></label><label className="field"><span>Password</span><PasswordInput label="password" name="password"  autoComplete={signup ? 'new-password' : 'current-password'} required minLength={8} maxLength={256}/></label><p role="status">{message}</p><button className="btn primary" disabled={busy}>{busy?'Working…':signup?'Create study account':'Sign in'}</button><button type="button" className="text-btn" onClick={()=>setSignup(!signup)}>{signup?'Use an existing account':'Create a new account'}</button>{!signup&&<button type="button" className="text-btn" onClick={forgot}>Forgot password?</button>}</form></section>;
 }
 
 export function CampusRoute({home}) {
