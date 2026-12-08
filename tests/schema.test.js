@@ -26,6 +26,7 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     await db.exec(`create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;grant usage on schema storage to authenticated;grant select,insert,delete on storage.objects to authenticated;create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name,'/'))[1:array_length(string_to_array(name,'/'),1)-1] $$;`);
     await db.exec(fs.readFileSync('supabase/migrations/008-listing-photos-campus.sql','utf8'));
     await db.exec(fs.readFileSync('supabase/migrations/009-landlord-contact.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/010-inquiry-conversations.sql','utf8'));
     const owner = '22222222-2222-4222-8222-222222222222', student = '11111111-1111-4111-8111-111111111111', stranger = '33333333-3333-4333-8333-333333333333';
     await db.exec(`insert into auth.users values ('${owner}','owner@test.local','{"name":"Owner","role":"landlord"}'),('${student}','student@test.local','{"name":"Student","role":"student"}'),('${stranger}','other@test.local','{"name":"Other","role":"student"}');`);
     const home = 'a0000000-0000-4000-8000-000000000001', lease = 'b0000000-0000-4000-8000-000000000001', charge = 'c0000000-0000-4000-8000-000000000001';
@@ -63,6 +64,21 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     await db.exec(`reset role; select set_config('request.jwt.claim.sub','${student}',false); set role authenticated;`);
     expect((await db.query('select * from payments')).rows).toHaveLength(1);
     await expect(db.query(`update profiles set role='landlord' where id='${student}'`)).rejects.toThrow();
+    await db.exec('reset role');
+    const inquiry='d0000000-0000-4000-8000-000000000001';
+    await db.query('insert into inquiries(id,listing_id,student_id,student_name,message) values($1,$2,$3,$4,$5)',[inquiry,home,student,'Student','Original inquiry']);
+    for(const sender of [student,owner,student,owner]) {
+      await db.exec(`select set_config('request.jwt.claim.sub','${sender}',false);set role authenticated;`);
+      await db.query('insert into inquiry_messages(inquiry_id,sender_id,message) values($1,$2,$3)',[inquiry,sender,'Follow-up']);
+      await assert.rejects(db.query('insert into inquiry_messages(inquiry_id,sender_id,message) values($1,$2,$3)',[inquiry,stranger,'Forged']));
+      await assert.rejects(db.query("update inquiry_messages set message='Changed'"));
+      await db.exec('reset role');
+    }
+    await db.exec(`select set_config('request.jwt.claim.sub','${stranger}',false);set role authenticated;`);
+    assert.equal((await db.query('select * from inquiry_messages')).rows.length,0);
+    await assert.rejects(db.query('insert into inquiry_messages(inquiry_id,sender_id,message) values($1,$2,$3)',[inquiry,stranger,'Intrusion']));
+    await db.exec(`reset role;select set_config('request.jwt.claim.sub','${student}',false);set role authenticated;`);
+    assert.equal((await db.query('select * from inquiry_messages')).rows.length,4);
     await db.exec('reset role');
     const pool={query:(...args)=>db.query(...args),connect:async()=>({query:(...args)=>db.query(...args),release:()=>{}})};
     const ledger=new PostgresPaymentLedger(pool);

@@ -15,7 +15,7 @@ export function watchRealtime(client, userId, refresh, report = () => {}, target
   if (userId) {
     // Do not subscribe to private DELETE payloads: Postgres Changes cannot apply
     // RLS to deleted rows. Private removals are reconciled on focus/periodically.
-    for (const table of ['profiles','favorites','inquiries','leases','charges','payments']) {
+    for (const table of ['profiles','favorites','inquiries','inquiry_messages','leases','charges','payments']) {
       for (const event of ['INSERT','UPDATE']) {
         channel.on('postgres_changes', {event, schema:'public', table}, schedule);
       }

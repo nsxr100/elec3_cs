@@ -58,7 +58,15 @@ export class SupabaseStore {
     }
     return data;
   }
-  all(table) { return this.result(this.client.from(table).select('*')); }
+  async all(table) {
+    if (table !== 'inquiry_messages') return this.result(this.client.from(table).select('*'));
+    const rows=[];
+    for(let offset=0;;offset+=500) {
+      const page=await this.result(this.client.from(table).select('*').order('created_at').order('id').range(offset,offset+499));
+      rows.push(...page);
+      if(page.length<500)return rows;
+    }
+  }
   async findStudent(email) { const rows = await this.result(this.client.rpc('find_student_by_email', { student_email: email })); return rows[0] || null; }
   insert(table, data) { return this.result(this.client.from(table).insert(data).select().single()); }
   update(table, id, data) { return this.result(this.client.from(table).update(data).eq('id', id).select().single()); }

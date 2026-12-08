@@ -161,7 +161,15 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   });
   app.get('/api/inquiries', auth, async (req, res) => {
     const own = (await req.store.all('listings')).filter(x => x.owner_id === req.user.id).map(x => x.id);
-    res.json((await req.store.all('inquiries')).filter(x => x.student_id === req.user.id || own.includes(x.listing_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    const messages = await req.store.all('inquiry_messages');
+    res.json((await req.store.all('inquiries')).filter(x => x.student_id === req.user.id || own.includes(x.listing_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(item => ({...item,messages:messages.filter(m=>m.inquiry_id===item.id).sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id))})));
+  });
+  app.post('/api/inquiries/:id/messages', auth, async (req,res) => {
+    const inquiry=(await req.store.all('inquiries')).find(x=>x.id===req.params.id);
+    const home=inquiry&&(await req.store.all('listings')).find(x=>x.id===inquiry.listing_id);
+    if(!inquiry || (inquiry.student_id!==req.user.id && home?.owner_id!==req.user.id)) fail(404,'Inquiry not found.');
+    const {message}=parse(z.object({message:text(2000)}).strict(),req.body);
+    res.status(201).json(await req.store.insert('inquiry_messages',{inquiry_id:inquiry.id,sender_id:req.user.id,message,created_at:new Date().toISOString()}));
   });
   app.post('/api/inquiries', auth, async (req, res) => {
     if (req.user.role !== 'student') fail(403, 'Use a student account to send an inquiry.');
