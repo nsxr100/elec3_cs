@@ -80,6 +80,11 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     await db.exec(`reset role;select set_config('request.jwt.claim.sub','${student}',false);set role authenticated;`);
     assert.equal((await db.query('select * from inquiry_messages')).rows.length,4);
     await db.exec('reset role');
+    await db.exec(fs.readFileSync('supabase/migrations/011-inquiry-email-full-payments.sql','utf8'));
+    assert.equal((await db.query('select student_email from inquiries where id=$1',[inquiry])).rows[0].student_email,'student@test.local');
+    await db.exec(`select set_config('request.jwt.claim.sub','${owner}',false);set role authenticated;`);
+    await assert.rejects(db.query(`select record_payment('${charge}',1,'2026-10-01','Cash','PARTIAL-DISABLED')`),/full remaining balance/);
+    await db.exec('reset role');
     const pool={query:(...args)=>db.query(...args),connect:async()=>({query:(...args)=>db.query(...args),release:()=>{}})};
     const ledger=new PostgresPaymentLedger(pool);
     const checkout=await ledger.reserve({id:student},charge);

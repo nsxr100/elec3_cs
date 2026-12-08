@@ -82,15 +82,17 @@ describe('CS-10 API and authorization', () => {
     await landlord.post('/api/charges').send({ lease_id: added.body.id, month: '2028-01' }).expect(400);
     expect(lease.due_day).toBe(5);
   });
-  test('records partial payments, rejects duplicate references, overpayments and future dates', async () => {
+  test('requires full payments, rejects partial amounts, duplicates and future dates', async () => {
     const charge = store.data.charges.find(c => c.month === new Date().toISOString().slice(0, 7));
     const data = { charge_id: charge.id, amount: 1000, paid_on: '2026-10-01', method: 'Cash', reference: 'RECEIPT-1' };
+    await landlord.post('/api/payments').send(data).expect(400);
+    data.amount=charge.amount;
     await landlord.post('/api/payments').send(data).expect(201);
     await landlord.post('/api/payments').send(data).expect(409);
     await landlord.post('/api/payments').send({ ...data, amount: charge.amount, reference: 'OVER' }).expect(400);
     await landlord.post('/api/payments').send({ ...data, reference: 'FUTURE', paid_on: '2099-01-01' }).expect(400);
     const summary = (await landlord.get('/api/rent')).body.charges.find(c => c.id === charge.id);
-    expect(summary.paid).toBe(1000); expect(summary.balance).toBe(charge.amount - 1000);
+    expect(summary.paid).toBe(charge.amount); expect(summary.balance).toBe(0);
   });
   test('simultaneous local payments cannot overpay a charge', async () => {
     const charge = store.data.charges.find(c => !store.data.payments.some(p => p.charge_id === c.id));

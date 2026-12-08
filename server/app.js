@@ -162,7 +162,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   app.get('/api/inquiries', auth, async (req, res) => {
     const own = (await req.store.all('listings')).filter(x => x.owner_id === req.user.id).map(x => x.id);
     const messages = await req.store.all('inquiry_messages');
-    res.json((await req.store.all('inquiries')).filter(x => x.student_id === req.user.id || own.includes(x.listing_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(item => ({...item,messages:messages.filter(m=>m.inquiry_id===item.id).sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id))})));
+    const profiles = mode==='demo'?await req.store.all('profiles'):[];
+    res.json((await req.store.all('inquiries')).filter(x => x.student_id === req.user.id || own.includes(x.listing_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(item => ({...item,student_email:item.student_email||profiles.find(p=>p.id===item.student_id)?.email||'',messages:messages.filter(m=>m.inquiry_id===item.id).sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id))})));
   });
   app.post('/api/inquiries/:id/messages', auth, async (req,res) => {
     const inquiry=(await req.store.all('inquiries')).find(x=>x.id===req.params.id);
@@ -226,7 +227,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const payments = await req.store.all('payments');
     if ((await req.store.all('checkouts')).some(c=>c.charge_id===data.charge_id && pending(c.status))) fail(409,'An online checkout is pending. Complete or close it before recording a manual payment.');
     if (payments.some(p => p.reference === data.reference)) fail(409, 'This payment reference was already recorded.');
-    if (data.amount > chargeSummary(charge, payments).balance) fail(400, 'Payment exceeds the remaining balance.');
+    if (data.amount !== chargeSummary(charge, payments).balance) fail(400, 'Pay the full remaining balance. Partial payments are not accepted.');
     res.status(201).json(await req.store.insert('payments', { ...data, created_at: new Date().toISOString() }));
   });
   if (mode === 'demo') app.post('/api/demo/reset', landlord, async (req, res) => { await local.reset(); res.json({ success: true }); });
