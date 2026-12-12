@@ -1,12 +1,19 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useId,useRef,useState} from 'react';
 import 'leaflet/dist/leaflet.css';
 import {api} from './api';
 
 function AddressSelect({label,items,value,onChange,disabled}) {
-  const [query,setQuery]=useState('');
-  useEffect(()=>setQuery(''),[items]);
-  const visible=items.filter(item=>item.code===value||item.name.toLowerCase().includes(query.toLowerCase()));
-  return <label className="field"><span>{label}</span><input type="search" aria-label={'Search '+label} placeholder={'Search '+label.toLowerCase()} value={query} onChange={e=>setQuery(e.target.value)} disabled={disabled}/><select aria-label={label} required value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}><option value="">Choose {label.toLowerCase()}</option>{visible.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}</select></label>;
+  const [query,setQuery]=useState(''),[open,setOpen]=useState(false),[active,setActive]=useState(0);
+  const id=useId(),chosen=items.find(item=>item.code===value);
+  const visible=items.filter(item=>item.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const activeIndex=Math.min(active,Math.max(0,visible.length-1));
+  useEffect(()=>{if(disabled){setOpen(false);setQuery('');}},[disabled]);
+  function select(item){if(!item)return;onChange(item.code);setQuery('');setOpen(false);}
+  return <div className="field address-combobox"><label htmlFor={id}>{label}</label><div className="address-combobox-control"><input id={id} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={id+'-options'} aria-activedescendant={open&&visible.length?id+'-option-'+activeIndex:undefined} autoComplete="off" required disabled={disabled} placeholder={'Type or choose '+label.toLowerCase()} value={open?query:chosen?.name||''} onFocus={()=>{setQuery('');setActive(0);setOpen(true);}} onBlur={()=>setOpen(false)} onChange={e=>{setQuery(e.target.value);setActive(0);setOpen(true);if(value)onChange('');}} onKeyDown={e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open){setQuery('');setOpen(true);setActive(0);}else setActive(index=>Math.max(0,Math.min(visible.length-1,index+(e.key==='ArrowDown'?1:-1))));}
+    if(e.key==='Enter'&&open){e.preventDefault();select(visible[activeIndex]);}
+    if(e.key==='Escape'){e.preventDefault();setOpen(false);}
+  }}/><span className="address-combobox-chevron" aria-hidden="true">⌄</span></div>{open&&<ul id={id+'-options'} className="address-options" role="listbox" aria-label={label+' choices'}>{visible.map((item,index)=><li key={item.code} id={id+'-option-'+index} role="option" aria-selected={item.code===value} className={index===activeIndex?'highlighted':''} onMouseDown={e=>e.preventDefault()} onClick={()=>select(item)}>{item.name}</li>)}{!visible.length&&<li className="address-no-results" role="presentation">No matching options</li>}</ul>}</div>;
 }
 
 function PinMap({origin,destination,active,onPin}) {
