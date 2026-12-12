@@ -38,3 +38,20 @@ test('City names are preserved when matched and outages never trigger a variant 
   await assert.rejects(geo.geocode('Dagupan City'),error=>error.status===503);
   assert.equal(calls,1);
 });
+
+test('confirmed endpoints bypass geocoding and keep routing tied to both pins',async()=>{
+  const calls=[];
+  const geo=createGeography({fetcher:async url=>{calls.push(url);return {ok:true,json:async()=>({code:'Ok',routes:[{distance:1250,duration:240}],waypoints:[{distance:5},{distance:10}]})};}});
+  const pins={origin:{lat:16.04,lon:120.33},destination:{lat:16.05,lon:120.34}};
+  const result=await geo.route('Home','Campus',undefined,pins);
+  assert.equal(result.kilometers,1.3);assert.equal(result.origin.confirmed,true);
+  assert.ok(calls[0].includes('120.33,16.04;120.34,16.05'));
+  await geo.route('Home','Campus',undefined,pins);assert.equal(calls.length,1);
+  await geo.route('Home','Campus',undefined,{...pins,origin:{lat:16.06,lon:120.35}});assert.equal(calls.length,2);
+  await assert.rejects(geo.route('Home','Campus',undefined,{origin:{lat:0,lon:0}}),e=>e.status===400);
+});
+
+test('route rejects endpoints snapped far from the chosen building',async()=>{
+  const geo=createGeography({fetcher:async()=>({ok:true,json:async()=>({code:'Ok',routes:[{distance:100,duration:60}],waypoints:[{distance:700}]})})});
+  await assert.rejects(geo.route('Home','Campus',undefined,{origin:{lat:16,lon:120},destination:{lat:16.1,lon:120.1}}),e=>e.status===503);
+});

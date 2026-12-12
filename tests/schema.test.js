@@ -27,6 +27,7 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     await db.exec(fs.readFileSync('supabase/migrations/008-listing-photos-campus.sql','utf8'));
     await db.exec(fs.readFileSync('supabase/migrations/009-landlord-contact.sql','utf8'));
     await db.exec(fs.readFileSync('supabase/migrations/010-inquiry-conversations.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/012-structured-listing-location.sql','utf8'));
     const owner = '22222222-2222-4222-8222-222222222222', student = '11111111-1111-4111-8111-111111111111', stranger = '33333333-3333-4333-8333-333333333333';
     await db.exec(`insert into auth.users values ('${owner}','owner@test.local','{"name":"Owner","role":"landlord"}'),('${student}','student@test.local','{"name":"Student","role":"student"}'),('${stranger}','other@test.local','{"name":"Other","role":"student"}');`);
     const home = 'a0000000-0000-4000-8000-000000000001', lease = 'b0000000-0000-4000-8000-000000000001', charge = 'c0000000-0000-4000-8000-000000000001';

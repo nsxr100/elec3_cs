@@ -14,7 +14,8 @@ export function LocalAccounts({success,forgot}) {
 
 export function CampusRoute({home}) {
   const [campus,setCampus]=useState(home.campus||'Pangasinan State University, Lingayen'), [route,setRoute]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  const container=useRef(null);
+  const container=useRef(null),lookupRevision=useRef(0);
+  useEffect(()=>()=>{lookupRevision.current++;},[]);
   useEffect(()=>{
     if(!route || !container.current)return;
     let disposed=false,map;
@@ -28,12 +29,12 @@ export function CampusRoute({home}) {
         if(!disposed)setError('Map tiles are unavailable. The distance estimate is still shown; use the OpenStreetMap link below to view the location.');
       }).addTo(map);
       const points=[route.origin,route.destination].map(p=>[p.lat,p.lon]);
-      points.forEach((point,i)=>L.circleMarker(point,{radius:8,color:i?'#c26c43':'#345b4c'}).addTo(map).bindPopup(i?'Selected campus':route.origin.approximation?'Town/city center only':'Approximate home location'));
+      points.forEach((point,i)=>L.circleMarker(point,{radius:8,color:i?'#c26c43':'#345b4c'}).addTo(map).bindPopup(i?'Selected campus':route.origin.approximation?'Town/city center only':'Property location'));
       map.fitBounds(points,{padding:[30,30],maxZoom:15});
     }).catch(()=>setError('The map could not load. Use the OpenStreetMap link below.')).finally(()=>{});
     return ()=>{disposed=true;map?.remove();};
   },[route]);
-  return <section className="campus-route"><h3>Check the journey to your campus</h3><p>Look up this public listing address only when you request it. Approximate driving distance is separate from the landlord’s estimate.</p><form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');setRoute(null);try{setRoute(await api(`/listings/${home.id}/campus-route?campus=${encodeURIComponent(campus)}`));}catch(error){setError(error.message);}finally{setBusy(false);}}}><label className="field"><span>Campus name and town</span><input value={campus} onChange={e=>setCampus(e.target.value)} maxLength={200} required/></label><button className="btn secondary" disabled={busy}>{busy?'Checking route…':'Check campus distance'}</button></form>{error && <p role="alert">{error}</p>}{route && <><p><strong>{route.kilometers} km · about {route.minutes} minutes driving</strong></p><div ref={container} style={{height:260,borderRadius:16}} aria-label="Home and campus map"/><p role="status">{route.origin.approximation}</p><small>{route.attribution} The markers identify approximate endpoints; no road geometry is drawn.</small><p><a href={route.map} target="_blank" rel="noreferrer">Open location in OpenStreetMap</a></p></>}</section>;
+  return <section className="campus-route"><h3>Check the journey to your campus</h3><p>Calculate an approximate driving route from the listing location to your campus. Confirm both endpoints before relying on the distance.</p><form onSubmit={async e=>{e.preventDefault();const ticket=++lookupRevision.current;setBusy(true);setError('');setRoute(null);try{const result=await api(`/listings/${home.id}/campus-route?campus=${encodeURIComponent(campus)}`);if(ticket===lookupRevision.current)setRoute(result);}catch(error){if(ticket===lookupRevision.current)setError(error.message);}finally{if(ticket===lookupRevision.current)setBusy(false);}}}><label className="field"><span>Campus name and town</span><input value={campus} onChange={e=>{lookupRevision.current++;setCampus(e.target.value);setRoute(null);setError('');setBusy(false);}} maxLength={200} required/></label><button className="btn secondary" disabled={busy}>{busy?'Checking route…':'Check campus distance'}</button></form>{error && <p role="alert">{error}</p>}{route && <><p><strong>{route.kilometers} km · about {route.minutes} minutes driving</strong></p><div ref={container} style={{height:260,borderRadius:16}} aria-label="Home and campus map"/><p role="status">{route.origin.approximation}</p><small>{route.attribution} The markers identify approximate endpoints; no road geometry is drawn.</small><p><a href={route.map} target="_blank" rel="noreferrer">Open location in OpenStreetMap</a></p></>}</section>;
 }
 
 export function Checkout({charge,mode,refresh}) {

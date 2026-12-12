@@ -1,3 +1,4 @@
+import {addressChoices,structuredAddress} from './addresses.js';
 import {registerListingPhotos,photoPath} from './listing-photos.js';
 import {registerAccountManagement} from './account-management.js';
 import {upgradeLocalCatalog,listingImages} from './listing-catalog.js';
@@ -17,7 +18,9 @@ import { registerPayments, pending } from './payments.js';
 
 const uuid = z.uuid();
 const text = max => z.string().trim().min(1).max(max);
-const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
+const pointSchema=z.object({lat:z.number().min(4).max(22),lon:z.number().min(116).max(127)});
+const locationSchema=z.object({province_code:text(30),city_code:text(30),barangay_code:text(30),street:text(120),origin:pointSchema,destination:pointSchema});
+const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), location:locationSchema.nullable().optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value, 'Use a valid date.');
 const leaseSchema = z.object({ listing_id: uuid, tenant_name: text(100), tenant_email: z.email(), room: text(80), monthly_rent: z.number().min(100).max(100000), due_day: z.number().int().min(1).max(28), start_date: dateSchema, end_date: dateSchema }).refine(v => v.end_date >= v.start_date, { message: 'End date must not precede start date.' });
 export function chargeSummary(charge, payments, asOf = today()) {
@@ -117,15 +120,33 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   const landlord = (req, res, next) => { if(!req.user)return auth(req,res,next); if(req.user.role!=='landlord')return next(Object.assign(new Error('Landlord access is required.'),{status:403})); next(); };
   const ownListing = async (req, id) => { const item = (await req.store.all('listings')).find(x => x.id === id); if (!item) fail(404, 'This home was not found.'); if (item.owner_id !== req.user.id) fail(403, 'You do not own this listing.'); return item; };
   registerListingPhotos(app,{mode,config,landlord,directory:config.photoDirectory||path.resolve('data/listing-photos')});
-  app.post('/api/listing-distance',landlord,async(req,res)=>{const data=parse(z.object({address:text(200),city:text(80),campus:text(200)}),req.body);res.json(await geography.route(listingLocation(data.address,data.city),data.campus));});
-  const parseListing = req => {const data=parse(listingSchema,req.body);if(photoPath.test(data.image)&&!data.image.startsWith('/uploads/listings/'+req.user.id+'/'))fail(403,'Choose a photo uploaded by your account.');return data;};
+  app.get('/api/address-options',(req,res)=>res.json(addressChoices(req.query)));
+  app.post('/api/listing-location',landlord,async(req,res)=>{const {query}=parse(z.object({query:text(400)}),req.body);res.json(await geography.geocode(query));});
+  app.post('/api/listing-distance',landlord,async(req,res)=>{
+    const data=parse(z.object({address:text(400),city:text(80),campus:text(200),origin:pointSchema.optional(),destination:pointSchema.optional()}),req.body);
+    const address=listingLocation(data.address,data.city);
+    res.json(await (data.origin||data.destination?geography.route(address,data.campus,undefined,{origin:data.origin,destination:data.destination}):geography.route(address,data.campus)));
+  });
+  const parseListing = async req => {
+    const data=parse(listingSchema,req.body);
+    if(photoPath.test(data.image)&&!data.image.startsWith('/uploads/listings/'+req.user.id+'/'))fail(403,'Choose a photo uploaded by your account.');
+    if(data.location){
+      Object.assign(data,structuredAddress(data.location));
+      if(data.address.length>200)fail(400,'The combined address is too long. Shorten the street/building details.');
+      if(!data.campus)fail(400,'Choose a campus.');
+      const route=await geography.route(data.address,data.campus,undefined,data.location);
+      if(route.kilometers>100)fail(400,'The confirmed campus route exceeds 100 km. Check both map pins.');
+      data.distance=route.kilometers;
+    }
+    return data;
+  };
   registerAccountManagement(app,{mode,local,auth,mailSender});
   registerPayments(app, {mode,paymentMode,local,auth,pool:config.pool,providerFactory:paymentProvider});
   app.get('/api/listings/:id/campus-route', async (req,res)=> {
     const listing=(await req.store.all('listings')).find(x=>x.id===req.params.id);
     if(!listing) fail(404,'Home not found.');
     const campus=parse(text(200),req.query.campus);
-    res.json(await geography.route(listingLocation(listing.address,listing.city),campus,listingLocation('',listing.city)));
+    res.json(await geography.route(listingLocation(listing.address,listing.city),campus,undefined,listing.location?{origin:listing.location.origin,...(campus===listing.campus?{destination:listing.location.destination}:{})}:{}));
   });
   app.get('/api/me', (req, res) => res.json(req.user));
   app.get('/api/listings', async (req, res) => {
@@ -144,8 +165,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     else items.sort((a, b) => b.available - a.available);
     res.json(items);
   });
-  app.post('/api/listings', landlord, async (req, res) => res.status(201).json(await req.store.insert('listings', { ...parseListing(req), owner_id: req.user.id, created_at: new Date().toISOString() })));
-  app.put('/api/listings/:id', landlord, async (req, res) => { await ownListing(req, req.params.id); res.json(await req.store.update('listings', req.params.id, parseListing(req))); });
+  app.post('/api/listings', landlord, async (req, res) => res.status(201).json(await req.store.insert('listings', { ...await parseListing(req), owner_id: req.user.id, created_at: new Date().toISOString() })));
+  app.put('/api/listings/:id', landlord, async (req, res) => { await ownListing(req, req.params.id); res.json(await req.store.update('listings', req.params.id, await parseListing(req))); });
   app.delete('/api/listings/:id', landlord, async (req, res) => {
     await ownListing(req, req.params.id);
     if ((await req.store.all('leases')).some(l => l.listing_id === req.params.id) || (await req.store.all('inquiries')).some(l => l.listing_id === req.params.id)) fail(409, 'This listing has tenant or inquiry records. Edit it or set availability to zero instead.');

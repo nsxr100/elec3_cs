@@ -1,0 +1,89 @@
+{
+  "asOf": "2026-12-10",
+  "currency": "PHP",
+  "reports": [
+    {
+      "file": "01_upcoming_unpaid.csv",
+      "rows": 20,
+      "statuses": {
+        "Upcoming": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 0,
+      "totalBalance": 80000
+    },
+    {
+      "file": "02_fully_paid.csv",
+      "rows": 20,
+      "statuses": {
+        "Paid": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 80000,
+      "totalBalance": 0
+    },
+    {
+      "file": "03_partial_before_due.csv",
+      "rows": 20,
+      "statuses": {
+        "Partial": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 40000,
+      "totalBalance": 40000
+    },
+    {
+      "file": "04_overdue_unpaid.csv",
+      "rows": 20,
+      "statuses": {
+        "Overdue": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 0,
+      "totalBalance": 80000
+    },
+    {
+      "file": "05_overdue_partial.csv",
+      "rows": 20,
+      "statuses": {
+        "Overdue": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 40000,
+      "totalBalance": 40000
+    },
+    {
+      "file": "06_mixed_rent_statuses.csv",
+      "rows": 20,
+      "statuses": {
+        "Upcoming": 4,
+        "Paid": 4,
+        "Partial": 4,
+        "Overdue": 8
+      },
+      "totalRent": 80000,
+      "totalPaid": 32000,
+      "totalBalance": 48000
+    },
+    {
+      "file": "07_before_payment.csv",
+      "rows": 20,
+      "statuses": {
+        "Overdue": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 20000,
+      "totalBalance": 60000
+    },
+    {
+      "file": "08_after_payment.csv",
+      "rows": 20,
+      "statuses": {
+        "Paid": 20
+      },
+      "totalRent": 80000,
+      "totalPaid": 80000,
+      "totalBalance": 0
+    }
+  ]
+}

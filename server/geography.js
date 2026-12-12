@@ -41,21 +41,26 @@ export function createGeography({ fetcher = fetch, clock = () => Date.now(), wai
       return value;
     }
   }
-  async function route(address, campus, fallbackAddress) {
-    const key = `route:${address}:${campus}:${fallbackAddress || ''}`;
+  async function route(address, campus, fallbackAddress, pins={}) {
+    for(const pin of [pins.origin,pins.destination].filter(Boolean)) {
+      if(typeof pin.lat!=='number'||typeof pin.lon!=='number'||!Number.isFinite(pin.lat)||!Number.isFinite(pin.lon)||pin.lat<4||pin.lat>22||pin.lon<116||pin.lon>127)throw problem('Select map pins within the Philippines.',400);
+    }
+    const key = `route:${address}:${campus}:${fallbackAddress || ''}:${JSON.stringify(pins)}`;
     if (cache.has(key) && clock() - cache.get(key).time < 86400000) return cache.get(key).value;
     let origin;
-    try {origin = await geocode(address);}
+    try {origin = pins.origin?{...pins.origin,label:address,confirmed:true}:await geocode(address);}
     catch(error) {
       if(!fallbackAddress || error.status !== 422) throw error;
       origin = {...await geocode(fallbackAddress),approximation:'Town/city center only — the public listing address could not be located. This is not the boarding house location.'};
     }
-    const destination = await geocode(campus);
+    const destination = pins.destination?{...pins.destination,label:campus,confirmed:true}:await geocode(campus);
     try {
       const response = await fetcher(`https://router.project-osrm.org/route/v1/driving/${origin.lon},${origin.lat};${destination.lon},${destination.lat}?overview=false`, { signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error('Routing unavailable');
       const payload = await response.json();
-      if (payload.code !== 'Ok' || !payload.routes?.length || !Number.isFinite(payload.routes[0].distance)) throw new Error('No route');
+      if (payload.code !== 'Ok' || !payload.routes?.length || !Number.isFinite(payload.routes[0].distance)||!Number.isFinite(payload.routes[0].duration)) throw new Error('No route');
+      // Reject routing snapped to a road far from either selected endpoint.
+      if(payload.waypoints?.some(point=>point.distance>500))throw new Error('No nearby road');
       const value = { origin, destination, kilometers: Math.round(payload.routes[0].distance / 100) / 10, minutes: Math.ceil(payload.routes[0].duration / 60), attribution: '© OpenStreetMap contributors · OSRM. Approximate driving route; verify campus and listing locations.', map: `https://www.openstreetmap.org/?mlat=${origin.lat}&mlon=${origin.lon}#map=15/${origin.lat}/${origin.lon}` };
       cache.set(key, { time: clock(), value }); return value;
     } catch { throw problem('Road routing is temporarily unavailable. Your search and rent records are unchanged.'); }
