@@ -13,7 +13,7 @@ test('move-in charges snapshot agreed terms, pay separately in full, prevent dup
   await owner.post('/api/auth/demo').send({role:'landlord'});await student.post('/api/auth/demo').send({role:'student'});
   const home=store.data.listings[0];
   await owner.put('/api/listings/'+home.id).send({...home,advance_months:2}).expect(400);
-  await owner.put('/api/listings/'+home.id).send({...home,advance_months:1,deposit_months:2,deposit_policy:'Refund subject to documented deductions.'}).expect(200);
+  await owner.put('/api/listings/'+home.id).send({...home,price:3000,advance_months:1,deposit_months:2,deposit_policy:'Refund subject to documented deductions.'}).expect(200);
   const created=await owner.post('/api/leases').send({listing_id:home.id,tenant_name:'Alex',tenant_email:'alex@demo.local',room:'New room',monthly_rent:3000,due_day:5,start_date:'2030-01-01',end_date:'2030-06-30'}).expect(201);
   const lease=created.body;
   assert.equal(lease.advance_amount,3000);assert.equal(lease.deposit_amount,6000);
@@ -84,5 +84,36 @@ test('PostgreSQL enforces move-in uniqueness, private settlement and full deposi
     await db.exec('reset role');
     const summary=depositSummary({id:lease,deposit_amount:3000},charges,(await db.query('select * from payments')).rows,(await db.query('select * from deposit_entries')).rows);
     assert.equal(summary.held,0);
+    // New amount-based listings preserve exact pesos and create only the remaining rent.
+    await db.exec(fs.readFileSync('supabase/migrations/016-custom-move-in-amounts.sql','utf8'));
+    await db.query('update listings set advance_amount=2000,deposit_amount=1500 where id=$1',[home]);
+    const nextLease='30000000-0000-4000-8000-000000000002';
+    await db.query("insert into leases(id,landlord_id,student_id,tenant_name,tenant_email,listing_id,room,monthly_rent,due_day,start_date,end_date) values($1,$2,$3,'Student','student@example.test',$4,'2',3000,5,'2028-01-01','2028-06-30')",[nextLease,owner,student,home]);
+    const nextCharges=(await db.query('select * from charges where lease_id=$1',[nextLease])).rows;
+    assert.equal(Number(nextCharges.find(c=>c.kind==='advance').amount),2000);
+    assert.equal(Number(nextCharges.find(c=>c.kind==='rent').amount),1000);
+    assert.equal(Number(nextCharges.find(c=>c.kind==='deposit').amount),1500);
+    assert.equal(Number((await db.query('select advance_amount from leases where id=$1',[lease])).rows[0].advance_amount),3000);
+    await assert.rejects(db.query("insert into charges(lease_id,month,amount,due_date,kind) values($1,'2028-01',3000,'2028-01-01','rent')",[nextLease]));
+    await assert.rejects(db.query('update listings set advance_amount=4000 where id=$1',[home]));
+    await db.query('update listings set price=4000 where id=$1',[home]);
+    assert.equal(Number((await db.query('select advance_amount from listings where id=$1',[home])).rows[0].advance_amount),2000);
+    await db.exec(fs.readFileSync('supabase/migrations/016-custom-move-in-amounts.sql','utf8'));
+    assert.equal(Number((await db.query('select advance_amount from listings where id=$1',[home])).rows[0].advance_amount),2000);
   }finally{await db.close();}
+});
+
+test('custom listing amounts reject invalid values and create the correct first-month remainder',async()=>{
+  const store=new LocalStore(),app=createApp({store,allowDemoLogin:true}),owner=request.agent(app);
+  await owner.post('/api/auth/demo').send({role:'landlord'});
+  const home=store.data.listings[0];
+  for(const values of [{advance_amount:home.price+1},{deposit_amount:home.price*2+1},{advance_amount:1.234},{deposit_amount:-1}])await owner.put('/api/listings/'+home.id).send({...home,...values}).expect(400);
+  await owner.put('/api/listings/'+home.id).send({...home,advance_amount:2000,deposit_amount:1500}).expect(200);
+  const lease=(await owner.post('/api/leases').send({listing_id:home.id,tenant_name:'Alex',tenant_email:'alex@demo.local',room:'New room',monthly_rent:3000,due_day:5,start_date:'2031-01-01',end_date:'2031-06-30'}).expect(201)).body;
+  assert.equal(lease.advance_amount,2000);assert.equal(lease.deposit_amount,1500);
+  const charges=(await owner.get('/api/rent')).body.charges.filter(c=>c.lease_id===lease.id);
+  assert.equal(charges.find(c=>c.kind==='rent').amount,1000);
+  assert.equal(charges.find(c=>c.kind==='rent').first_month_balance,true);
+  assert.equal(charges.filter(c=>c.kind!=='deposit').reduce((sum,c)=>sum+c.amount,0),3000);
+  await owner.post('/api/charges').send({lease_id:lease.id,month:'2031-01'}).expect(409);
 });

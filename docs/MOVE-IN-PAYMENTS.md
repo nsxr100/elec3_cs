@@ -1,10 +1,10 @@
 # Advance rent and security deposits
 
-New listing forms default to one month advance and one month deposit. Landlords can choose zero or one month advance and zero, one or two months deposit, and enter the deposit refund/deduction terms. These are Haya's supported product limits, not a determination of legal coverage for every rental.
+New listing forms default to PHP 3,000 advance and PHP 3,000 deposit at the initial PHP 3,000 rent. Landlords enter actual peso values (including zero), with at most two decimal places: advance cannot exceed one month's listed rent and deposit cannot exceed two months. They also enter deposit refund/deduction terms. Changing monthly rent does not silently rescale custom amounts; adjust them if they exceed the new limits. These are Haya's supported product limits, not a determination of legal coverage for every rental.
 
 Listings and inquiry forms show advance, deposit and the upfront total. With no advance, regular rent is billed separately and excluded from that upfront total. The first version uses calendar-month billing and does not automatically prorate a mid-month arrival; the agreement preview makes the first-month treatment explicit.
 
-Adding a tenant snapshots the agreed monthly rent, advance amount, deposit amount and deposit policy. Required advance and deposit charges are created atomically, due at the tenancy start date. Advance covers that first calendar month. A database uniqueness rule prevents another monthly-rent charge for the same period. Deposits have their own charge type and do not occupy a rent month.
+Adding a tenant snapshots the agreed monthly rent, advance amount, deposit amount and deposit policy. Required advance and deposit charges are created atomically, due at the tenancy start date. Advance is credited to the first calendar month. If it is less than the agreed monthly rent, the remaining first-month balance is created automatically as a separate full-payment charge due at move-in. For PHP 3,000 rent, PHP 2,000 advance and PHP 1,500 deposit, the charges are PHP 2,000 advance, PHP 1,000 remaining rent, and PHP 1,500 deposit: PHP 4,500 total due. Validation and per-type uniqueness prevent charging the full month again. Deposits have their own charge type and do not occupy a rent month.
 
 Each charge is paid in full through the existing Xendit TEST / sandbox flow, or recorded as an offline payment already received. Returning from checkout does not settle it: the existing verified provider confirmation handles that. Payment references and settlement remain idempotent. Payment history and exported charge reports identify the charge type; rent collection totals exclude deposits. Existing accounts, charges and tenancies are not assigned new move-in debts.
 
@@ -20,9 +20,10 @@ Apply after migration 013 (email outbox), using the configured backend database 
 
 ```powershell
 node scripts/migrate-move-in.js
+node scripts/migrate-custom-move-in.js
 ```
 
-Then deploy the code. No additional environment variables or API keys are needed. The migration is repeatable, does not backfill debts, and retains existing charge/payment records. Run `npm.cmd test` and `npm.cmd run build` for local checks.
+Then deploy the code. No additional environment variables or API keys are needed. Migration 016 converts existing listing month requirements to their current peso equivalents, preserving all existing tenancy agreements and payments. New agreements use fixed listing amounts; they must still fit the one/two-month caps at the agreed monthly rent. The migrations are repeatable, does not backfill debts, and retains existing charge/payment records. Run `npm.cmd test` and `npm.cmd run build` for local checks.
 
 ## Design references
 

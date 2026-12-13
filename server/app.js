@@ -23,7 +23,7 @@ const uuid = z.uuid();
 const text = max => z.string().trim().min(1).max(max);
 const pointSchema=z.object({lat:z.number().min(4).max(22),lon:z.number().min(116).max(127)});
 const locationSchema=z.object({province_code:text(30),city_code:text(30),barangay_code:text(30),street:text(120),origin:pointSchema,destination:pointSchema});
-const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), advance_months:z.number().int().min(0).max(1).optional(), deposit_months:z.number().int().min(0).max(2).optional(), deposit_policy:z.string().trim().max(2000).optional(), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), location:locationSchema.nullable().optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
+const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), advance_amount:z.number().min(0).max(100000).refine(v=>Math.round(v*100)/100===v,'Use up to two decimal places.').optional(), deposit_amount:z.number().min(0).max(200000).refine(v=>Math.round(v*100)/100===v,'Use up to two decimal places.').optional(), advance_months:z.number().int().min(0).max(1).optional(), deposit_months:z.number().int().min(0).max(2).optional(), deposit_policy:z.string().trim().max(2000).optional(), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), location:locationSchema.nullable().optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value, 'Use a valid date.');
 const leaseSchema = z.object({ listing_id: uuid, tenant_name: text(100), tenant_email: z.email(), room: text(80), monthly_rent: z.number().min(100).max(100000), due_day: z.number().int().min(1).max(28), start_date: dateSchema, end_date: dateSchema }).refine(v => v.end_date >= v.start_date, { message: 'End date must not precede start date.' });
 export function chargeSummary(charge, payments, asOf = today()) {
@@ -139,6 +139,10 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   });
   const parseListing = async req => {
     const data=parse(listingSchema,req.body);
+    const previous=req.params.id?(await req.store.all('listings')).find(l=>l.id===req.params.id):null;
+    data.advance_amount=data.advance_amount??(data.advance_months!==undefined?money(data.price*data.advance_months):previous?.advance_amount??money(data.price*Number(previous?.advance_months||0)));
+    data.deposit_amount=data.deposit_amount??(data.deposit_months!==undefined?money(data.price*data.deposit_months):previous?.deposit_amount??money(data.price*Number(previous?.deposit_months||0)));
+    if(data.advance_amount>data.price||data.deposit_amount>data.price*2)fail(400,'Advance cannot exceed one month of rent; deposit cannot exceed two months.');
     if(photoPath.test(data.image)&&!data.image.startsWith('/uploads/listings/'+req.user.id+'/'))fail(403,'Choose a photo uploaded by your account.');
     if(data.location){
       Object.assign(data,structuredAddress(data.location));
@@ -225,7 +229,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const charges = (await req.store.all('charges')).filter(x => ids.includes(x.lease_id));
     const payments = (await req.store.all('payments')).filter(x => charges.some(c => c.id === x.charge_id));
     const deposit_entries=(await req.store.all('deposit_entries')).filter(e=>ids.includes(e.lease_id));
-    res.json({ leases, charges: charges.map(c => chargeSummary(c, payments)), payments,deposit_entries,deposits:leases.map(l=>depositSummary(l,charges,payments,deposit_entries)) });
+    res.json({ leases, charges: charges.map(c => ({...chargeSummary(c, payments),first_month_balance:c.kind==='rent'&&leases.some(l=>l.id===c.lease_id&&Number(l.advance_amount)>0&&c.month===l.start_date.slice(0,7))})), payments,deposit_entries,deposits:leases.map(l=>depositSummary(l,charges,payments,deposit_entries)) });
   });
   app.post('/api/leases', landlord, async (req, res) => {
     const data = parse(leaseSchema, req.body);
@@ -235,7 +239,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     if (!student) fail(400, 'Ask the tenant to create a student account with this email first.');
     if ((await req.store.all('leases')).some(l => l.student_id === student.id && l.listing_id === data.listing_id && l.start_date <= data.end_date && l.end_date >= data.start_date)) fail(409, 'An overlapping tenancy already exists.');
     const input={...data,tenant_email:student.email,landlord_id:req.user.id,student_id:student.id};
-    const lease=mode==='supabase'?await req.store.insert('leases',input):await local.transaction(state=>{const row={id:randomUUID(),...input,...moveInTerms(listing,data.monthly_rent)};state.leases.push(row);state.charges.push(...moveInCharges(row));return row;});
+    const terms=moveInTerms(listing,data.monthly_rent);
+    const lease=mode==='supabase'?await req.store.insert('leases',input):await local.transaction(state=>{const row={id:randomUUID(),...input,...terms};state.leases.push(row);state.charges.push(...moveInCharges(row));return row;});
     res.status(201).json(lease);
   });
   app.post('/api/charges', landlord, async (req, res) => {

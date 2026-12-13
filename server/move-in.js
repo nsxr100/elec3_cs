@@ -1,12 +1,17 @@
 import {randomUUID} from 'node:crypto';
 import {money,today} from './seed.js';
+import {listingMoveIn} from '../shared/move-in-values.js';
 
 export function moveInTerms(listing,rent){
-  return {advance_amount:money(Number(rent)*Number(listing.advance_months||0)),deposit_amount:money(Number(rent)*Number(listing.deposit_months||0)),deposit_policy:listing.deposit_policy||''};
+  const amounts=listingMoveIn(listing);
+  if(amounts.advance_amount>Number(rent)||amounts.deposit_amount>2*Number(rent))throw Object.assign(Error('The agreed rent must cover the listed advance (up to one month) and deposit (up to two months). Update the listing amounts first.'),{status:400});
+  return {...amounts,deposit_policy:listing.deposit_policy||''};
 }
 export function moveInCharges(lease){
   const common={lease_id:lease.id,month:lease.start_date.slice(0,7),due_date:lease.start_date};
-  return [['advance',lease.advance_amount],['deposit',lease.deposit_amount]].filter(([,amount])=>Number(amount)>0).map(([kind,amount])=>({id:randomUUID(),...common,kind,amount}));
+  const rows=[['advance',lease.advance_amount],['deposit',lease.deposit_amount]];
+  if(Number(lease.advance_amount)>0&&Number(lease.advance_amount)<Number(lease.monthly_rent))rows.push(['rent',money(lease.monthly_rent-lease.advance_amount)]);
+  return rows.filter(([,amount])=>Number(amount)>0).map(([kind,amount])=>({id:randomUUID(),...common,kind,amount}));
 }
 export function depositSummary(lease,charges,payments,entries){
   const ids=charges.filter(c=>c.lease_id===lease.id&&c.kind==='deposit').map(c=>c.id);
