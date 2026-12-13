@@ -1,7 +1,9 @@
+import {MoveInBreakdown} from './MoveIn';
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowLeft,MessageCircle,Search,Send} from 'lucide-react';
 import {api} from './api';
 
+const rent=home=>home?.price!=null&&Number.isFinite(Number(home.price))?new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',maximumFractionDigits:2}).format(Number(home.price))+' / month':'Price unavailable';
 const stamp=value=>value?new Date(value).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 function history(item) {
   return [
@@ -38,12 +40,12 @@ export function InquiryInbox({inquiries,homes,user,refresh,browse}) {
       <div className="inbox-threads">{threads.filter(item=>(person(item)+' '+homeFor(item)?.title).toLowerCase().includes(query.toLowerCase())).map(item=>{
         const latest=history(item).at(-1),home=homeFor(item);
         return <button key={item.id} className={'inbox-thread'+(selected===item.id?' active':'')} aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}>
-          <span className="avatar">{person(item).slice(0,1)}</span><span className="inbox-thread-copy"><strong>{person(item)}</strong><span>{home?.title||'Boarding house'}</span><small>{latest.sender_id===user.id?'You: ':''}{latest.message}</small><time>{stamp(latest.created_at||item.created_at)}</time></span>
+          <span className="avatar">{person(item).slice(0,1)}</span><span className="inbox-thread-copy"><strong>{person(item)}</strong><span>{home?.title||'Boarding house'}</span><span>{rent(home)}</span><small>{latest.sender_id===user.id?'You: ':''}{latest.message}</small><time>{stamp(latest.created_at||item.created_at)}</time></span>
         </button>;
       })}{!threads.length&&<div className="inbox-placeholder"><MessageCircle size={30}/><h3>No conversations yet</h3><p>{user.role==='landlord'?'Student inquiries will appear here.':'Send an inquiry from a listing to start a conversation.'}</p><button className="btn secondary" onClick={browse}>Browse listings</button></div>}{threads.length>0&&!threads.some(item=>(person(item)+' '+homeFor(item)?.title).toLowerCase().includes(query.toLowerCase()))&&<p className="panel-note">No matching conversations.</p>}</div>
     </aside>
     {active?<div className="inbox-conversation">
-      <header className="inbox-header"><button className="icon-btn inbox-back" aria-label="Back to conversations" onClick={()=>setSelected(null)}><ArrowLeft size={21}/></button><span className="avatar">{person(active).slice(0,1)}</span><div><h2>{person(active)}</h2><p>{homeFor(active)?.title||'Boarding house'}</p>{user.role==='landlord'&&active.student_email&&<a className="inbox-email" href={'mailto:'+active.student_email}>{active.student_email}</a>}</div></header>
+      <header className="inbox-header"><button className="icon-btn inbox-back" aria-label="Back to conversations" onClick={()=>setSelected(null)}><ArrowLeft size={21}/></button><span className="avatar">{person(active).slice(0,1)}</span><div><h2>{person(active)}</h2><p>{homeFor(active)?.title||'Boarding house'}</p><p className="inbox-rent">Current listing rent: {rent(homeFor(active))}</p><MoveInBreakdown home={homeFor(active)} compact/>{user.role==='landlord'&&active.student_email&&<a className="inbox-email" href={'mailto:'+active.student_email}>{active.student_email}</a>}</div></header>
       <div className="inbox-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">{messages.map(message=>{
         const mine=message.sender_id===user.id||(message.id==='legacy-reply'&&user.role==='landlord');
         return <div className={'inbox-message'+(mine?' mine':'')} key={message.id}><small>{mine?'You':message.sender_id===active.student_id?active.student_name:'Landlord'}</small><p>{message.message}</p>{message.created_at&&<time dateTime={message.created_at}>{stamp(message.created_at)}</time>}</div>;

@@ -5,7 +5,7 @@ Listings now use searchable Province, City / municipality and Barangay choices, 
 ## Landlord workflow
 
 1. Enter the structured address and campus name/town.
-2. Choose **Find address and campus on map**. Nominatim searches the full address and campus, with cached, globally spaced requests.
+2. Finish entering the address and leave the address fields. The completed address and campus are looked up automatically; this is not keystroke autocomplete. **Find address and campus again** remains available for an explicit retry. Existing confirmed or manually adjusted pins are preserved until their corresponding address/campus changes. Nominatim searches use cached, globally spaced requests. Unicode characters such as ñ and Ñ are sent intact.
 3. Verify both markers. Choose Property (H) or Campus (C), then click the map or drag its marker to the correct building. If geocoding cannot match an address, manually place the missing marker. No city-center fallback is used.
 4. Driving distance recalculates automatically when both pins are available or move; the calculation button also allows retrying. OSRM routes between the selected coordinates; these are driving estimates, not walking distances or a guarantee of exact travel distance.
 5. Confirm both pins before saving. Changing an address, campus or pin clears the previous distance and confirmation. The backend recalculates distance before saving instead of trusting a posted distance.

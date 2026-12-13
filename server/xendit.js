@@ -11,7 +11,7 @@ export function createXendit({key = process.env.XENDIT_TEST_KEY, fetcher = fetch
   }
   return {
     async create(row) {
-      const result = await call('/sessions',{reference_id:row.id,session_type:'PAY',mode:'PAYMENT_LINK',allow_save_payment_method:'DISABLED',capture_method:'AUTOMATIC',amount:Number(row.amount),currency:'PHP',country:'PH',description:'TEST rent payment — no real money',success_return_url:origin+'/payment-return',cancel_return_url:origin+'/payment-return'});
+      const result = await call('/sessions',{reference_id:row.id,session_type:'PAY',mode:'PAYMENT_LINK',allow_save_payment_method:'DISABLED',capture_method:'AUTOMATIC',amount:Number(row.amount),currency:'PHP',country:'PH',description:'TEST Haya rental charge — no real money',success_return_url:origin+'/payment-return',cancel_return_url:origin+'/payment-return'});
       const url = new URL(result.payment_link_url);
       if (url.protocol !== 'https:' || !['checkout-staging.xendit.co','dev.xen.to'].includes(url.hostname)) fail(503,'Expected a TEST checkout URL. Checkout creation must be reconciled in the dashboard.');
       if(url.username||url.password||url.port)fail(503,'Invalid test checkout URL.');

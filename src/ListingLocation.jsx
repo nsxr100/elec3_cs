@@ -59,26 +59,42 @@ export function ListingLocation({value,onChange,busy}) {
   const [provinces,setProvinces]=useState([]),[cities,setCities]=useState([]),[barangays,setBarangays]=useState([]),[optionsError,setOptionsError]=useState(''),[retry,setRetry]=useState(0);
   const [origin,setOrigin]=useState(saved?.origin||null),[destination,setDestination]=useState(saved?.destination||null),[active,setActive]=useState('origin');
   const [distance,setDistance]=useState(''),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState(false),[note,setNote]=useState('');
-  const revision=useRef(0);
+  const revision=useRef(0),lastLookup=useRef('');
+  const [editing,setEditing]=useState(false);
   useEffect(()=>()=>{revision.current++;},[]);
   useEffect(()=>{let valid=true;setOptionsError('');api('/address-options').then(rows=>{if(valid)setProvinces(rows);}).catch(e=>{if(valid)setOptionsError(e.message);});return()=>{valid=false;};},[retry]);
   useEffect(()=>{let valid=true;setCities([]);if(province)api('/address-options?province='+province).then(rows=>{if(valid)setCities(rows);}).catch(e=>{if(valid)setOptionsError(e.message);});return()=>{valid=false;};},[province,retry]);
   useEffect(()=>{let valid=true;setBarangays([]);if(city)api('/address-options?city='+city).then(rows=>{if(valid)setBarangays(rows);}).catch(e=>{if(valid)setOptionsError(e.message);});return()=>{valid=false;};},[city,retry]);
   const town=cities.find(x=>x.code===city)?.name||'',region=provinces.find(x=>x.code===province)?.name||'',village=barangays.find(x=>x.code===barangay)?.name||'';
   const address=[street.trim(),village,town,region.replace(' (no province)',''),'Philippines'].filter(Boolean).join(', ');
-  const complete=!!(province&&town&&village&&street.trim()&&campus.trim().length>=5);
+  const propertyComplete=!!(province&&town&&village&&street.trim());
+  const complete=propertyComplete&&campus.trim().length>=5;
   function invalidate(){revision.current++;setDistance('');setConfirmed(false);setPending(false);setNote('Location changed. Verify both pins and recalculate the route.');}
-  function changeAddress(job){job();invalidate();setOrigin(null);}
+  function changeAddress(job){job();lastLookup.current='';invalidate();setOrigin(null);}
   function pin(kind,point){invalidate();(kind==='origin'?setOrigin:setDestination)(point);}
   useEffect(()=>{onChange(complete&&confirmed&&distance!==''?{address,city:town,campus,distance:Number(distance),location:{province_code:province,city_code:city,barangay_code:barangay,street:street.trim(),origin,destination}}:null);},[complete,confirmed,distance,address,town,campus,province,city,barangay,street,origin,destination,onChange]);
-  async function locate(){
-    if(!complete)return;
-    const ticket=++revision.current;setPending(true);setConfirmed(false);setDistance('');setNote('Looking up the full address and campus. Verify the resulting pins.');
-    const results=await Promise.allSettled([api('/listing-location',{method:'POST',body:{query:address}}),api('/listing-location',{method:'POST',body:{query:campus}})]);
+  async function locate(force=false){
+    if(!propertyComplete)return;
+    const findOrigin=force||!origin,findCampus=campus.trim().length>=5&&(force||!destination);
+    if(!findOrigin&&!findCampus)return;
+    lastLookup.current=address+'|'+campus.trim();
+    const ticket=++revision.current;setPending(true);setConfirmed(false);setDistance('');setNote('Looking up the completed address. Check the resulting map pins.');
+    const results=await Promise.allSettled([
+      findOrigin?api('/listing-location',{method:'POST',body:{query:address}}):Promise.resolve(origin),
+      findCampus?api('/listing-location',{method:'POST',body:{query:campus.trim()}}):Promise.resolve(destination)
+    ]);
     if(ticket!==revision.current)return;
     setOrigin(results[0].status==='fulfilled'?results[0].value:null);setDestination(results[1].status==='fulfilled'?results[1].value:null);
-    setNote(results.some(r=>r.status==='rejected')?'Some locations could not be matched. Select Property or Campus below, then click the correct spot on the map. No city-center distance has been substituted.':'Locations matched. Check both pins; move them if needed, then calculate the route.');setPending(false);
+    setNote(results.some(r=>r.status==='rejected')?'An exact address match was unavailable. Check the matched pins, or place the missing pin manually. No city-center distance has been substituted.':'Locations found automatically. Verify the pins are at the correct buildings; you can drag them to adjust.');setPending(false);
   }
+  useEffect(()=>{
+    // A completed-field lookup, never autocomplete or a request on each keystroke.
+    if(editing||busy||!propertyComplete||(origin&&destination))return;
+    const key=address+'|'+campus.trim();
+    if(lastLookup.current===key)return;
+    const timer=setTimeout(()=>locate(),250);
+    return()=>clearTimeout(timer);
+  },[editing,busy,propertyComplete,address,campus,origin,destination]);
   async function calculate(){
     const ticket=++revision.current;setPending(true);setDistance('');setConfirmed(false);setNote('Calculating a driving route between these pins…');
     try{const route=await api('/listing-distance',{method:'POST',body:{address,city:town,campus,origin,destination}});if(ticket!==revision.current)return;if(route.kilometers>100)throw Error('The campus is more than 100 km away. Check both pins.');setDistance(route.kilometers);setNote(`${route.kilometers} km · about ${route.minutes} minutes driving. Approximate road distance; confirm these are the correct endpoints.`);}
@@ -93,11 +109,11 @@ export function ListingLocation({value,onChange,busy}) {
   return <section className="listing-address-section">
     <h3>Property address</h3>{!saved&&value.address&&<p className="form-hint">Previous address: {value.address}. Choose its address details and verify the map pins before saving.</p>}
     {optionsError&&<p role="alert">Address options unavailable: {optionsError} <button type="button" onClick={()=>setRetry(x=>x+1)}>Retry address options</button></p>}
-    <div className="form-grid"><AddressSelect label="Province" items={provinces} value={province} disabled={busy} onChange={code=>changeAddress(()=>{setProvince(code);setCity('');setBarangay('');})}/><AddressSelect label="City / municipality" items={cities} value={city} disabled={!province||busy} onChange={code=>changeAddress(()=>{setCity(code);setBarangay('');})}/><AddressSelect label="Barangay" items={barangays} value={barangay} disabled={!city||busy} onChange={code=>changeAddress(()=>setBarangay(code))}/><label className="field"><span>House / building no., street, sitio or purok</span><input value={street} required maxLength={120} onChange={e=>changeAddress(()=>setStreet(e.target.value))}/></label><label className="field"><span>Campus name and town</span><input value={campus} required maxLength={200} onChange={e=>{setCampus(e.target.value);invalidate();setDestination(null);}}/></label><label className="field"><span>Approximate driving distance to campus (km)</span><input value={distance} readOnly placeholder="Confirm pins and calculate" aria-label="Calculated driving distance"/></label></div>
-    <p className="form-hint">{complete?address:'Choose the province, city/municipality and barangay, then enter the street or purok.'}</p>
-    <button type="button" className="btn secondary" onClick={locate} disabled={!complete||pending||busy}>Find address and campus on map</button>
+    <div className="form-grid" onFocusCapture={()=>setEditing(true)} onInputCapture={()=>setEditing(true)} onBlurCapture={()=>setEditing(false)}><AddressSelect label="Province" items={provinces} value={province} disabled={busy} onChange={code=>changeAddress(()=>{setProvince(code);setCity('');setBarangay('');})}/><AddressSelect label="City / municipality" items={cities} value={city} disabled={!province||busy} onChange={code=>changeAddress(()=>{setCity(code);setBarangay('');})}/><AddressSelect label="Barangay" items={barangays} value={barangay} disabled={!city||busy} onChange={code=>changeAddress(()=>setBarangay(code))}/><label className="field"><span>House / building no., street, sitio or purok</span><input value={street} required maxLength={120} onChange={e=>changeAddress(()=>setStreet(e.target.value))}/></label><label className="field"><span>Campus name and town</span><input value={campus} required maxLength={200} onChange={e=>{setCampus(e.target.value);lastLookup.current='';invalidate();setDestination(null);}}/></label><label className="field"><span>Approximate driving distance to campus (km)</span><input value={distance} readOnly placeholder="Confirm pins and calculate" aria-label="Calculated driving distance"/></label></div>
+    <p className="form-hint">{propertyComplete?address:'Choose the province, city/municipality and barangay, then enter the street or purok.'}</p>
+    <button type="button" className="btn secondary" onClick={()=>locate(true)} disabled={!propertyComplete||pending||busy}>Find address and campus again</button>
     <div className="button-group" role="group" aria-label="Choose map pin to place"><button type="button" className="btn secondary" aria-pressed={active==='origin'} onClick={()=>setActive('origin')}>Property pin (H)</button><button type="button" className="btn secondary" aria-pressed={active==='destination'} onClick={()=>setActive('destination')}>Campus pin (C)</button></div>
-    <p className="form-hint">Click the map to place the selected pin, or drag a pin to the correct building. H = property; C = campus. Pins are public on your listing.</p>
+    <p className="form-hint">After completing the address, leave the field to place the pins automatically. Check the building location before confirming. Click the map to place the selected pin, or drag a pin to the correct building. H = property; C = campus. Pins are public on your listing.</p>
     <PinMap origin={origin} destination={destination} active={active} onPin={pin}/>
     <button type="button" className="btn secondary" onClick={calculate} disabled={!complete||!origin||!destination||pending||busy}>{pending?'Checking location…':'Calculate driving distance'}</button>
     <p role="status" className="form-hint">{note}</p>

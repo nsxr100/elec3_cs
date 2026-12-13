@@ -4,6 +4,15 @@ import request from 'supertest';
 import {createApp} from '../server/app.js';
 import {LocalStore} from '../server/store.js';
 const pass='OriginalPassword!123',next='ReplacementPassword!456';
+test('landlord signup saves a normalized phone and rejects invalid contact data',async()=>{
+  const store=new LocalStore(),app=createApp({store}),agent=request.agent(app);
+  const input={name:'New Owner',email:'signup-phone@example.test',password:pass,role:'landlord'};
+  await agent.post('/api/auth/register').send({...input,phone:'letters'}).expect(400);
+  const result=await agent.post('/api/auth/register').send({...input,phone:'+63 (917) 123-4567'}).expect(201);
+  assert.equal(result.body.phone,'+639171234567');
+  assert.equal((await agent.get('/api/me')).body.phone,'+639171234567');
+  assert.equal(result.body.password_hash,undefined);
+});
 async function fixture(){
   const store=new LocalStore(),mails=[],app=createApp({store,paymentMode:'simulated',mailSender:async mail=>mails.push(mail)}),agent=request.agent(app);
   await agent.post('/api/auth/register').send({name:'Account Person',email:'account@example.test',password:pass,role:'student'}).expect(201);

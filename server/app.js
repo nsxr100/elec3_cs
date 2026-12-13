@@ -1,3 +1,6 @@
+import {moveInTerms,moveInCharges,depositSummary,registerDepositRoutes} from './move-in.js';
+import {randomUUID} from 'node:crypto';
+import {normalizePhone} from './contact.js';
 import {addressChoices,structuredAddress} from './addresses.js';
 import {registerListingPhotos,photoPath} from './listing-photos.js';
 import {registerAccountManagement} from './account-management.js';
@@ -20,7 +23,7 @@ const uuid = z.uuid();
 const text = max => z.string().trim().min(1).max(max);
 const pointSchema=z.object({lat:z.number().min(4).max(22),lon:z.number().min(116).max(127)});
 const locationSchema=z.object({province_code:text(30),city_code:text(30),barangay_code:text(30),street:text(120),origin:pointSchema,destination:pointSchema});
-const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), location:locationSchema.nullable().optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
+const listingSchema = z.object({ title: text(100), city: text(80), address: text(200), price: z.number().min(100).max(100000), advance_months:z.number().int().min(0).max(1).optional(), deposit_months:z.number().int().min(0).max(2).optional(), deposit_policy:z.string().trim().max(2000).optional(), room_type: z.enum(['Private room', 'Shared room', 'Studio', 'Bedspace']), capacity: z.number().int().min(1).max(100), available: z.number().int().min(0).max(100), bathrooms: z.number().int().min(1).max(20), distance: z.number().min(0).max(100), amenities: z.array(z.enum(['Wi-Fi', 'Study area', 'Kitchen', 'CCTV', 'Laundry', 'Air conditioning', 'Private bath', 'Parking'])).max(8), description: text(2000), rules: text(1000), campus: text(200).optional(), location:locationSchema.nullable().optional(), image: z.union([z.enum([...Array.from({length:6},(_,i)=>'/images/room-'+(i+1)+'.jpg'),...listingImages]),z.string().regex(photoPath)]) }).refine(value => value.available <= value.capacity, { message: 'Available spaces cannot exceed capacity.' });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value, 'Use a valid date.');
 const leaseSchema = z.object({ listing_id: uuid, tenant_name: text(100), tenant_email: z.email(), room: text(80), monthly_rent: z.number().min(100).max(100000), due_day: z.number().int().min(1).max(28), start_date: dateSchema, end_date: dateSchema }).refine(v => v.end_date >= v.start_date, { message: 'End date must not precede start date.' });
 export function chargeSummary(charge, payments, asOf = today()) {
@@ -73,9 +76,9 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   app.get('/api/health', (req, res) => res.json({ status: 'ok', mode }));
   if (mode === 'demo') {
     app.post('/api/auth/register', async (req, res) => {
-      const input = parse(z.object({name:text(100),email:z.email(),password:z.string().min(8).max(256),role:z.enum(['student','landlord'])}),req.body);
+      const input = parse(z.object({name:text(100),email:z.email(),password:z.string().min(8).max(256),role:z.enum(['student','landlord']),phone:z.string().max(32).optional()}),req.body);
       if ((await local.all('profiles')).some(p=>p.email.toLowerCase()===input.email.toLowerCase())) fail(409,'This email is already registered.');
-      const {password,...profile}=input;
+      const {password,...profile}=input;profile.phone=normalizePhone(input.phone||'');
       const user=await local.insert('profiles',{...profile,email:input.email.toLowerCase(),password_hash:await hashPassword(password)});
       req.session.regenerate(error=>{if(error)return res.status(500).json({message:'Could not create the session.'});req.session.userId=user.id;req.session.authVersion=user.auth_version||0;res.status(201).json(publicProfile(user));});
     });
@@ -141,6 +144,7 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     return data;
   };
   registerAccountManagement(app,{mode,local,auth,mailSender});
+  registerDepositRoutes(app,{landlord,mode,local});
   registerPayments(app, {mode,paymentMode,local,auth,pool:config.pool,providerFactory:paymentProvider});
   app.get('/api/listings/:id/campus-route', async (req,res)=> {
     const listing=(await req.store.all('listings')).find(x=>x.id===req.params.id);
@@ -213,7 +217,8 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const ids = leases.map(x => x.id);
     const charges = (await req.store.all('charges')).filter(x => ids.includes(x.lease_id));
     const payments = (await req.store.all('payments')).filter(x => charges.some(c => c.id === x.charge_id));
-    res.json({ leases, charges: charges.map(c => chargeSummary(c, payments)), payments });
+    const deposit_entries=(await req.store.all('deposit_entries')).filter(e=>ids.includes(e.lease_id));
+    res.json({ leases, charges: charges.map(c => chargeSummary(c, payments)), payments,deposit_entries,deposits:leases.map(l=>depositSummary(l,charges,payments,deposit_entries)) });
   });
   app.post('/api/leases', landlord, async (req, res) => {
     const data = parse(leaseSchema, req.body);
@@ -222,7 +227,9 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     const student = mode === 'supabase' ? await req.store.findStudent(data.tenant_email) : (await req.store.all('profiles')).find(p => p.email.toLowerCase() === data.tenant_email.toLowerCase() && p.role === 'student');
     if (!student) fail(400, 'Ask the tenant to create a student account with this email first.');
     if ((await req.store.all('leases')).some(l => l.student_id === student.id && l.listing_id === data.listing_id && l.start_date <= data.end_date && l.end_date >= data.start_date)) fail(409, 'An overlapping tenancy already exists.');
-    res.status(201).json(await req.store.insert('leases', { ...data, tenant_email: student.email, landlord_id: req.user.id, student_id: student.id }));
+    const input={...data,tenant_email:student.email,landlord_id:req.user.id,student_id:student.id};
+    const lease=mode==='supabase'?await req.store.insert('leases',input):await local.transaction(state=>{const row={id:randomUUID(),...input,...moveInTerms(listing,data.monthly_rent)};state.leases.push(row);state.charges.push(...moveInCharges(row));return row;});
+    res.status(201).json(lease);
   });
   app.post('/api/charges', landlord, async (req, res) => {
     const { lease_id, month } = parse(z.object({ lease_id: uuid, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }), req.body);
@@ -230,11 +237,11 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
     if (!lease) fail(404, 'Tenancy not found.');
     const due_date = `${month}-${String(lease.due_day).padStart(2, '0')}`;
     if (month < lease.start_date.slice(0, 7) || month > lease.end_date.slice(0, 7)) fail(400, 'Choose a month within the tenancy period.');
-    if ((await req.store.all('charges')).some(c => c.lease_id === lease_id && c.month === month)) fail(409, 'This month already has a rent charge.');
+    if ((await req.store.all('charges')).some(c => c.lease_id === lease_id && c.month === month && c.kind!=='deposit')) fail(409, 'This month already has a rent charge.');
     res.status(201).json(await req.store.insert('charges', { lease_id, month, due_date, amount: lease.monthly_rent }));
   });
   app.post('/api/payments', landlord, async (req, res) => {
-    const data = parse(z.object({ charge_id: uuid, amount: z.number().positive().max(100000), paid_on: dateSchema, method: z.enum(['Cash', 'Bank transfer', 'GCash']), reference: text(100) }), req.body);
+    const data = parse(z.object({ charge_id: uuid, amount: z.number().positive().max(200000), paid_on: dateSchema, method: z.enum(['Cash', 'Bank transfer', 'GCash']), reference: text(100) }), req.body);
     if (money(data.amount) !== data.amount) fail(400, 'Use no more than two decimal places.');
     if (data.paid_on > today()) fail(400, 'Payment date cannot be in the future.');
     if (mode === 'supabase') {

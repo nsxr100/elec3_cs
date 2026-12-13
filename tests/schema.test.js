@@ -104,5 +104,10 @@ test('Supabase SQL installs and enforces role isolation and payment writes in Po
     assert.equal((await ledger.settle(checkout.id,confirmation)).status,'PAID');
     assert.equal((await db.query("select count(*)::int as count from payments where reference='py-native-test'")).rows[0].count,1);
     await assert.rejects(ledger.reserve({id:student},charge));
+    await db.exec(fs.readFileSync('supabase/migrations/014-landlord-signup-phone.sql','utf8'));
+    const newOwner='99999999-0000-4000-8000-000000000001';
+    await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',[newOwner,'signup-phone@example.test',JSON.stringify({name:'Signup Owner',role:'landlord',phone:'+63 (917) 123-4567'})]);
+    assert.equal((await db.query('select phone from profiles where id=$1',[newOwner])).rows[0].phone,'+639171234567');
+    await assert.rejects(db.query('insert into auth.users(id,email,raw_user_meta_data) values(gen_random_uuid(),$1,$2)',['bad-phone@example.test',JSON.stringify({name:'Invalid Phone',role:'landlord',phone:'letters'})]));
   } finally { await db.close(); }
 });
