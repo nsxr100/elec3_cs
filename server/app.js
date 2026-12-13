@@ -124,7 +124,14 @@ export function createApp({ mode = 'demo', file, config = {}, store, geography =
   const ownListing = async (req, id) => { const item = (await req.store.all('listings')).find(x => x.id === id); if (!item) fail(404, 'This home was not found.'); if (item.owner_id !== req.user.id) fail(403, 'You do not own this listing.'); return item; };
   registerListingPhotos(app,{mode,config,landlord,directory:config.photoDirectory||path.resolve('data/listing-photos')});
   app.get('/api/address-options',(req,res)=>res.json(addressChoices(req.query)));
-  app.post('/api/listing-location',landlord,async(req,res)=>{const {query}=parse(z.object({query:text(400)}),req.body);res.json(await geography.geocode(query));});
+  app.post('/api/listing-location',landlord,async(req,res)=>{
+    const {query,property}=parse(z.object({query:text(400),property:z.object({province_code:text(30),city_code:text(30),barangay_code:text(30),street:text(120)}).optional()}),req.body);
+    if(!property||!geography.locateProperty)return res.json(await geography.geocode(query));
+    const canonical=structuredAddress(property),parts=canonical.address.split(', ');
+    const province=parts.at(-2),city=canonical.city;
+    const barangay=addressChoices({city:property.city_code}).find(row=>row.code===property.barangay_code).name;
+    res.json(await geography.locateProperty({address:canonical.address,street:property.street,barangay,city,province}));
+  });
   app.post('/api/listing-distance',landlord,async(req,res)=>{
     const data=parse(z.object({address:text(400),city:text(80),campus:text(200),origin:pointSchema.optional(),destination:pointSchema.optional()}),req.body);
     const address=listingLocation(data.address,data.city);

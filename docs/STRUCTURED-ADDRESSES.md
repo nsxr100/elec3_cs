@@ -12,6 +12,12 @@ Listings now use searchable Province, City / municipality and Barangay choices, 
 
 Routes over 100 km are rejected under the existing listing limit. Routes snapped more than 500 metres away from a selected endpoint are rejected. Routing or tile outages require retrying; they do not create a fake distance.
 
+## Missing house numbers and map recovery
+
+Property lookup uses validated address codes and searches the original address first. Unmatched searches can retry City naming, Sto./Santo, Sta./Santa and ñ/n spelling variants, preserving house numbers and directional words. Searches are restricted to the Philippines; catalog label whitespace is removed. Successful searches are cached for 24 hours and missing results for five minutes. Requests remain serialized at least 1.1 seconds apart, with no retries/fallbacks after service errors. This follows the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/): completed-field searches, not keystroke autocomplete, with caching and the application-wide request limit.
+
+If the house number is unavailable but its street is found, the H? marker is explicitly approximate and must be moved to the actual building before routing or confirmation. If only the selected barangay/area is found, the map centers there without placing a property marker. The landlord can then click the actual building. An area center is never silently used as a house coordinate or saved distance. Campus lookup stays separate from property fallback. Saved, confirmed pins continue to bypass new geocoding for the same endpoints.
+
 The listing stores the address codes, street and both confirmed coordinates in `location`. Public campus routing uses the saved property pin, plus the saved campus pin when the campus is unchanged. Selecting another campus triggers a new lookup. Changing that campus clears old route/map results.
 
 ## Database and deployment

@@ -16,7 +16,7 @@ function AddressSelect({label,items,value,onChange,disabled}) {
   }}/><span className="address-combobox-chevron" aria-hidden="true">⌄</span></div>{open&&<ul id={id+'-options'} className="address-options" role="listbox" aria-label={label+' choices'}>{visible.map((item,index)=><li key={item.code} id={id+'-option-'+index} role="option" aria-selected={item.code===value} className={index===activeIndex?'highlighted':''} onMouseDown={e=>e.preventDefault()} onClick={()=>select(item)}>{item.name}</li>)}{!visible.length&&<li className="address-no-results" role="presentation">No matching options</li>}</ul>}</div>;
 }
 
-function PinMap({origin,destination,active,onPin}) {
+function PinMap({origin,destination,focus,active,onPin}) {
   const container=useRef(),map=useRef(),markers=useRef([]),handler=useRef();
   const [error,setError]=useState('');
   handler.current=latlng=>onPin(active,{lat:latlng.lat,lon:latlng.lng});
@@ -41,14 +41,15 @@ function PinMap({origin,destination,active,onPin}) {
       if(gone||!map.current)return;
       markers.current.forEach(m=>m.remove());markers.current=[];
       for(const [kind,point] of [['origin',origin],['destination',destination]])if(point){
-        const marker=L.marker([point.lat,point.lon],{draggable:true,icon:L.divIcon({className:'haya-map-pin',html:kind==='origin'?'H':'C',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map.current).bindPopup(kind==='origin'?'Property (H)':'Campus (C)');
+        const marker=L.marker([point.lat,point.lon],{draggable:true,icon:L.divIcon({className:'haya-map-pin',html:kind==='origin'?(point.approximation?'H?':'H'):'C',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map.current).bindPopup(kind==='origin'?(point.approximation?'Approximate street pin — move to the actual building':'Property (H)'):'Campus (C)');
         marker.on('dragend',()=>{const p=marker.getLatLng();onPin(kind,{lat:p.lat,lon:p.lng});});markers.current.push(marker);
       }
       const points=[origin,destination].filter(Boolean).map(p=>[p.lat,p.lon]);
-      if(points.length)map.current.fitBounds(points,{padding:[35,35],maxZoom:16});
+      if(focus&&!origin)map.current.setView([focus.lat,focus.lon],16);
+      else if(points.length)map.current.fitBounds(points,{padding:[35,35],maxZoom:16});
     });
     return()=>{gone=true;};
-  },[ready,origin,destination]);
+  },[ready,origin,destination,focus]);
   return <><div className="listing-pin-map" ref={container} aria-label="Property and campus location map"/>{error&&<p role="alert">{error}</p>}</>;
 }
 
@@ -60,7 +61,7 @@ export function ListingLocation({value,onChange,busy}) {
   const [origin,setOrigin]=useState(saved?.origin||null),[destination,setDestination]=useState(saved?.destination||null),[active,setActive]=useState('origin');
   const [distance,setDistance]=useState(''),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState(false),[note,setNote]=useState('');
   const revision=useRef(0),lastLookup=useRef('');
-  const [editing,setEditing]=useState(false);
+  const [editing,setEditing]=useState(false),[mapFocus,setMapFocus]=useState(null);
   useEffect(()=>()=>{revision.current++;},[]);
   useEffect(()=>{let valid=true;setOptionsError('');api('/address-options').then(rows=>{if(valid)setProvinces(rows);}).catch(e=>{if(valid)setOptionsError(e.message);});return()=>{valid=false;};},[retry]);
   useEffect(()=>{let valid=true;setCities([]);if(province)api('/address-options?province='+province).then(rows=>{if(valid)setCities(rows);}).catch(e=>{if(valid)setOptionsError(e.message);});return()=>{valid=false;};},[province,retry]);
@@ -70,9 +71,9 @@ export function ListingLocation({value,onChange,busy}) {
   const propertyComplete=!!(province&&town&&village&&street.trim());
   const complete=propertyComplete&&campus.trim().length>=5;
   function invalidate(){revision.current++;setDistance('');setConfirmed(false);setPending(false);setNote('Location changed. Verify both pins and recalculate the route.');}
-  function changeAddress(job){job();lastLookup.current='';invalidate();setOrigin(null);}
-  function pin(kind,point){invalidate();(kind==='origin'?setOrigin:setDestination)(point);}
-  useEffect(()=>{onChange(complete&&confirmed&&distance!==''?{address,city:town,campus,distance:Number(distance),location:{province_code:province,city_code:city,barangay_code:barangay,street:street.trim(),origin,destination}}:null);},[complete,confirmed,distance,address,town,campus,province,city,barangay,street,origin,destination,onChange]);
+  function changeAddress(job){job();lastLookup.current='';invalidate();setOrigin(null);setMapFocus(null);}
+  function pin(kind,point){invalidate();lastLookup.current='';if(kind==='origin')setMapFocus(null);(kind==='origin'?setOrigin:setDestination)(point);}
+  useEffect(()=>{onChange(complete&&confirmed&&!origin?.approximation&&distance!==''?{address,city:town,campus,distance:Number(distance),location:{province_code:province,city_code:city,barangay_code:barangay,street:street.trim(),origin,destination}}:null);},[complete,confirmed,distance,address,town,campus,province,city,barangay,street,origin,destination,onChange]);
   async function locate(force=false){
     if(!propertyComplete)return;
     const findOrigin=force||!origin,findCampus=campus.trim().length>=5&&(force||!destination);
@@ -80,12 +81,13 @@ export function ListingLocation({value,onChange,busy}) {
     lastLookup.current=address+'|'+campus.trim();
     const ticket=++revision.current;setPending(true);setConfirmed(false);setDistance('');setNote('Looking up the completed address. Check the resulting map pins.');
     const results=await Promise.allSettled([
-      findOrigin?api('/listing-location',{method:'POST',body:{query:address}}):Promise.resolve(origin),
+      findOrigin?api('/listing-location',{method:'POST',body:{query:address,property:{province_code:province,city_code:city,barangay_code:barangay,street:street.trim()}}}):Promise.resolve(origin),
       findCampus?api('/listing-location',{method:'POST',body:{query:campus.trim()}}):Promise.resolve(destination)
     ]);
     if(ticket!==revision.current)return;
-    setOrigin(results[0].status==='fulfilled'?results[0].value:null);setDestination(results[1].status==='fulfilled'?results[1].value:null);
-    setNote(results.some(r=>r.status==='rejected')?'An exact address match was unavailable. Check the matched pins, or place the missing pin manually. No city-center distance has been substituted.':'Locations found automatically. Verify the pins are at the correct buildings; you can drag them to adjust.');setPending(false);
+    const found=results[0].status==='fulfilled'?results[0].value:null;
+    setMapFocus(found?.focusOnly?found:null);setOrigin(found?.focusOnly?null:found);setDestination(results[1].status==='fulfilled'?results[1].value:null);
+    setNote(found?.approximation?found.approximation:results.some(r=>r.status==='rejected')?'An exact address match was unavailable. Check the matched pins, or place the missing pin manually. No city-center distance has been substituted.':'Locations found automatically. Verify the pins are at the correct buildings; you can drag them to adjust.');setPending(false);
   }
   useEffect(()=>{
     // A completed-field lookup, never autocomplete or a request on each keystroke.
@@ -96,13 +98,14 @@ export function ListingLocation({value,onChange,busy}) {
     return()=>clearTimeout(timer);
   },[editing,busy,propertyComplete,address,campus,origin,destination]);
   async function calculate(){
+    if(!origin||!destination||origin.approximation)return;
     const ticket=++revision.current;setPending(true);setDistance('');setConfirmed(false);setNote('Calculating a driving route between these pins…');
     try{const route=await api('/listing-distance',{method:'POST',body:{address,city:town,campus,origin,destination}});if(ticket!==revision.current)return;if(route.kilometers>100)throw Error('The campus is more than 100 km away. Check both pins.');setDistance(route.kilometers);setNote(`${route.kilometers} km · about ${route.minutes} minutes driving. Approximate road distance; confirm these are the correct endpoints.`);}
     catch(e){if(ticket===revision.current)setNote(e.message);}
     finally{if(ticket===revision.current)setPending(false);}
   }
   useEffect(()=>{
-    if(!complete||!origin||!destination)return;
+    if(!complete||!origin||!destination||origin.approximation)return;
     const timer=setTimeout(calculate,450);
     return()=>clearTimeout(timer);
   },[complete,origin,destination,address,campus]);
@@ -114,8 +117,8 @@ export function ListingLocation({value,onChange,busy}) {
     <button type="button" className="btn secondary" onClick={()=>locate(true)} disabled={!propertyComplete||pending||busy}>Find address and campus again</button>
     <div className="button-group" role="group" aria-label="Choose map pin to place"><button type="button" className="btn secondary" aria-pressed={active==='origin'} onClick={()=>setActive('origin')}>Property pin (H)</button><button type="button" className="btn secondary" aria-pressed={active==='destination'} onClick={()=>setActive('destination')}>Campus pin (C)</button></div>
     <p className="form-hint">After completing the address, leave the field to place the pins automatically. Check the building location before confirming. Click the map to place the selected pin, or drag a pin to the correct building. H = property; C = campus. Pins are public on your listing.</p>
-    <PinMap origin={origin} destination={destination} active={active} onPin={pin}/>
-    <button type="button" className="btn secondary" onClick={calculate} disabled={!complete||!origin||!destination||pending||busy}>{pending?'Checking location…':'Calculate driving distance'}</button>
+    <PinMap origin={origin} destination={destination} focus={mapFocus} active={active} onPin={pin}/>{(origin?.approximation||mapFocus)&&<p role="status" className="form-hint">{origin?.approximation||mapFocus?.approximation}</p>}
+    <button type="button" className="btn secondary" onClick={calculate} disabled={!complete||!origin||!destination||!!origin.approximation||pending||busy}>{pending?'Checking location…':'Calculate driving distance'}</button>
     <p role="status" className="form-hint">{note}</p>
     <label className="checkbox"><input type="checkbox" checked={confirmed} disabled={distance===''||pending} onChange={e=>setConfirmed(e.target.checked)}/>I checked that the property and campus pins are at the correct locations.</label>
   </section>;

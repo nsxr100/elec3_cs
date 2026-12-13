@@ -55,3 +55,30 @@ test('route rejects endpoints snapped far from the chosen building',async()=>{
   const geo=createGeography({fetcher:async()=>({ok:true,json:async()=>({code:'Ok',routes:[{distance:100,duration:60}],waypoints:[{distance:700}]})})});
   await assert.rejects(geo.route('Home','Campus',undefined,{origin:{lat:16,lon:120},destination:{lat:16.1,lon:120.1}}),e=>e.status===503);
 });
+
+test('property lookup expands Sto and preserves house number, direction and Unicode',async()=>{
+  const queries=[];
+  const geo=createGeography({wait:async()=>{},fetcher:async url=>{
+    const query=new URL(url).searchParams.get('q');queries.push(query);
+    return {ok:true,json:async()=>query.includes('Santo Niño')?[{lat:16,lon:120,display_name:query,addresstype:'house',address:{house_number:'48'}}]:[]};
+  }});
+  const result=await geo.locateProperty({address:'48 Sto. Niño East, Poblacion, Lingayen, Pangasinan, Philippines',street:'48 Sto. Niño East',barangay:'Poblacion',city:'Lingayen',province:'Pangasinan'});
+  assert.equal(result.approximation,undefined);assert.equal(result.house_number,'48');
+  assert.ok(queries.includes('48 Santo Niño East, Poblacion, Lingayen, Pangasinan, Philippines'));
+  const count=queries.length;await geo.geocode(queries[0]);assert.equal(queries.length,count);
+});
+
+test('street and area fallbacks are explicitly approximate, outages never trigger fallbacks',async()=>{
+  const input={address:'48 Example Road, Poblacion, Lingayen, Pangasinan, Philippines',street:'48 Example Road',barangay:'Poblacion',city:'Lingayen',province:'Pangasinan'};
+  let calls=0;
+  const street=createGeography({wait:async()=>{},fetcher:async url=>{
+    calls++;const q=new URL(url).searchParams.get('q');
+    return {ok:true,json:async()=>q.startsWith('48 ')?[]:[{lat:16,lon:120,display_name:q,addresstype:'road'}]};
+  }});
+  const approximate=await street.locateProperty(input);assert.match(approximate.approximation,/street/);assert.equal(approximate.focusOnly,undefined);
+  const count=calls;await street.locateProperty(input);assert.equal(calls,count,'misses and fallback successes are cached');
+  const area=createGeography({wait:async()=>{},fetcher:async url=>({ok:true,json:async()=>new URL(url).searchParams.get('q').startsWith('Poblacion,')?[{lat:16,lon:120,display_name:'Poblacion',addresstype:'village'}]:[]})});
+  const focus=await area.locateProperty(input);assert.equal(focus.focusOnly,true);assert.match(focus.approximation,/area/);
+  let attempts=0;const outage=createGeography({wait:async()=>{},fetcher:async()=>{attempts++;return {ok:false,status:429};}});
+  await assert.rejects(outage.locateProperty(input),e=>e.status===503);assert.equal(attempts,1);
+});
